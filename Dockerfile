@@ -3,12 +3,7 @@
 # ============================================
 # Stage 1: Install PHP dependencies (Composer)
 # ============================================
-FROM php:8.4-cli-alpine AS vendor
-
-COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
-RUN install-php-extensions pdo_pgsql pgsql redis intl zip bcmath gd exif
+FROM composer:2 AS vendor
 
 WORKDIR /app
 
@@ -18,7 +13,8 @@ RUN composer install \
     --prefer-dist \
     --no-interaction \
     --no-scripts \
-    --optimize-autoloader
+    --optimize-autoloader \
+    --ignore-platform-reqs
 
 # ============================================
 # Stage 2: Build Frontend Assets (Vite + Vue)
@@ -49,7 +45,7 @@ FROM php:8.4-fpm-alpine AS app
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 
-RUN apk add --no-cache nginx supervisor curl tzdata \
+RUN apk add --no-cache nginx supervisor curl tzdata su-exec \
     && install-php-extensions pdo_pgsql pgsql redis intl zip bcmath opcache pcntl gd exif \
     && mkdir -p /run/nginx /etc/supervisor/conf.d
 
@@ -57,6 +53,7 @@ ENV TZ=Asia/Jakarta
 WORKDIR /var/www/html
 
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/99-sitemo.ini
+COPY docker/php/zz-docker.conf /usr/local/etc/php-fpm.d/zz-docker.conf
 COPY docker/nginx/default.conf /etc/nginx/http.d/default.conf
 COPY docker/supervisor/supervisord.conf /etc/supervisor/supervisord.conf
 COPY docker/supervisor/queue-worker.conf /etc/supervisor/conf.d/queue-worker.conf
@@ -83,7 +80,7 @@ RUN mkdir -p \
 
 EXPOSE 80
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
     CMD curl -fsS http://127.0.0.1/up || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

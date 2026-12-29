@@ -1,6 +1,7 @@
 #!/bin/sh
 set -e
 
+echo "[entrypoint] Menyiapkan direktori storage dan bootstrap/cache..."
 mkdir -p \
     storage/app/private/dokumen_sk \
     storage/app/public \
@@ -15,27 +16,50 @@ chmod -R ug+rwx storage bootstrap/cache
 
 # Jika container dijalankan dengan command khusus (mis. queue worker di docker-compose)
 if [ "$#" -gt 0 ]; then
-    exec "$@"
+    echo "[entrypoint] Menjalankan command khusus: $*"
+    exec su-exec www-data "$@"
 fi
 
 # Nonaktifkan queue worker internal bila worker dijalankan di container terpisah
 if [ "${ENABLE_QUEUE_WORKER:-true}" = "false" ] && [ -f /etc/supervisor/conf.d/queue-worker.conf ]; then
+    echo "[entrypoint] Menonaktifkan queue worker internal."
     rm -f /etc/supervisor/conf.d/queue-worker.conf
 fi
 
 if [ -n "${APP_KEY:-}" ]; then
-    su -s /bin/sh www-data -c "php artisan storage:link --force || true"
-    su -s /bin/sh www-data -c "php artisan config:cache"
-    su -s /bin/sh www-data -c "php artisan route:cache"
-    su -s /bin/sh www-data -c "php artisan view:cache"
+    echo "[entrypoint] Membuat storage link dan cache Laravel..."
+    php artisan storage:link --force || true
+    php artisan config:cache
+    php artisan route:cache
+    php artisan view:cache
 
     if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
-        su -s /bin/sh www-data -c "php artisan migrate --force"
+        echo "[entrypoint] Menjalankan migrasi database..."
+        n=0
+        until [ "$n" -ge 5 ]; do
+            if php artisan migrate --force; then
+                break
+            fi
+            n=$((n + 1))
+            echo "[entrypoint] Migrasi gagal, mencoba ulang (${n}/5) dalam 3 detik..."
+            sleep 3
+        done
+        if [ "$n" -ge 5 ]; then
+            echo "[entrypoint] ERROR: Migrasi database gagal setelah 5 percobaan." >&2
+            exit 1
+        fi
     fi
 
     if [ "${RUN_SEED:-false}" = "true" ]; then
-        su -s /bin/sh www-data -c "php artisan db:seed --force"
+        echo "[entrypoint] Menjalankan database seeder..."
+        php artisan db:seed --force
     fi
+else
+    echo "[entrypoint] PERINGATAN: APP_KEY belum diset. Melewati cache/migrasi Laravel." >&2
 fi
 
+chown -R www-data:www-data storage bootstrap/cache
+chmod -R ug+rwx storage bootstrap/cache
+
+echo "[entrypoint] Menjalankan supervisord (PHP-FPM + Nginx)..."
 exec /usr/bin/supervisord -c /etc/supervisor/supervisord.conf

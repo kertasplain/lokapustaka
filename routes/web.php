@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\StatusVerifikasi;
 use App\Http\Controllers\AdminKabupaten\DashboardController as AdminDashboardController;
 use App\Http\Controllers\AdminKabupaten\VerifikasiController as AdminVerifikasiController;
 use App\Http\Controllers\Auth\GoogleAuthController;
@@ -11,44 +10,10 @@ use App\Http\Controllers\Superadmin\AdminKabupatenController as SuperadminAdminK
 use App\Http\Controllers\Superadmin\DashboardController as SuperadminDashboardController;
 use App\Http\Controllers\Superadmin\MasterWilayahController as SuperadminMasterWilayahController;
 use App\Http\Controllers\Superadmin\PerpustakaanController as SuperadminPerpustakaanController;
-use App\Models\Kabupaten;
-use App\Models\Perpustakaan;
-use App\Models\Provinsi;
-use Illuminate\Foundation\Application;
-use Illuminate\Support\Facades\Cache;
+use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
-use Inertia\Inertia;
 
-Route::get('/', function () {
-    $publicStats = [
-        'total_perpustakaan' => 0,
-        'terverifikasi' => 0,
-        'provinsi' => 0,
-        'kabupaten' => 0,
-    ];
-
-    try {
-        if (Schema::hasTable('perpustakaans')) {
-            $publicStats = Cache::remember('stats:public', now()->addMinutes(10), fn (): array => [
-                'total_perpustakaan' => Perpustakaan::query()->count(),
-                'terverifikasi' => Perpustakaan::query()->withStatus(StatusVerifikasi::Verified)->count(),
-                'provinsi' => Provinsi::query()->count(),
-                'kabupaten' => Kabupaten::query()->count(),
-            ]);
-        }
-    } catch (Throwable) {
-        // Fallback stats when database is unavailable or not yet migrated.
-    }
-
-    return Inertia::render('Welcome', [
-        'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
-        'publicStats' => $publicStats,
-    ]);
-});
+Route::get('/', WelcomeController::class)->name('welcome');
 
 Route::middleware('guest')->prefix('auth/google')->name('auth.google.')->group(function () {
     Route::get('/redirect', [GoogleAuthController::class, 'redirect'])->name('redirect');
