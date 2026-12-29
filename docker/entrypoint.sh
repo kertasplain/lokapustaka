@@ -20,10 +20,20 @@ if [ "$#" -gt 0 ]; then
     exec su-exec www-data "$@"
 fi
 
-# Nonaktifkan queue worker internal bila worker dijalankan di container terpisah
-if [ "${ENABLE_QUEUE_WORKER:-true}" = "false" ] && [ -f /etc/supervisor/conf.d/queue-worker.conf ]; then
-    echo "[entrypoint] Menonaktifkan queue worker internal."
-    rm -f /etc/supervisor/conf.d/queue-worker.conf
+# Jika DB_CONNECTION belum diset (fallback sqlite), pastikan file database ada
+if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ] && [ ! -f database/database.sqlite ]; then
+    echo "[entrypoint] Membuat database/database.sqlite untuk fallback sementara..."
+    mkdir -p database
+    touch database/database.sqlite
+    chown www-data:www-data database/database.sqlite
+fi
+
+# Nonaktifkan queue worker internal bila worker dipisah atau QUEUE_CONNECTION=sync
+if [ "${ENABLE_QUEUE_WORKER:-true}" = "false" ] || [ "${QUEUE_CONNECTION:-sync}" = "sync" ]; then
+    if [ -f /etc/supervisor/conf.d/queue-worker.conf ]; then
+        echo "[entrypoint] Menonaktifkan queue worker internal (ENABLE_QUEUE_WORKER=${ENABLE_QUEUE_WORKER:-true}, QUEUE_CONNECTION=${QUEUE_CONNECTION:-sync})."
+        rm -f /etc/supervisor/conf.d/queue-worker.conf
+    fi
 fi
 
 if [ -n "${APP_KEY:-}" ]; then
