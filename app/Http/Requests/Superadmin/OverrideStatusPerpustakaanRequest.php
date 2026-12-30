@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Superadmin;
 
 use App\Enums\StatusVerifikasi;
+use App\Support\Uppercase;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,11 @@ class OverrideStatusPerpustakaanRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()?->isSuperadmin() ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        Uppercase::applyToRequest($this, ['catatan']);
     }
 
     /**

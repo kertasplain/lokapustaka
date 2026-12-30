@@ -41,4 +41,16 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+    'perpusnas' => [
+        'base_url' => env('PERPUSNAS_BASE_URL', 'https://data.perpusnas.go.id'),
+        'endpoint' => env('PERPUSNAS_SYNC_ENDPOINT'),
+        'token' => env('PERPUSNAS_API_TOKEN'),
+        'kabupaten_kode' => env('PERPUSNAS_KABUPATEN_KODE', '3308'),
+        'timeout' => (int) env('PERPUSNAS_SYNC_TIMEOUT', 30),
+    ],
+
+    'inlislite' => [
+        'ssh_host' => env('INLISLITE_SSH_HOST', ''),
+    ],
+
 ];

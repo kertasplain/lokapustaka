@@ -7,6 +7,7 @@ use App\Enums\StatusAkreditasi;
 use App\Enums\StatusVerifikasi;
 use App\Models\Kabupaten;
 use App\Models\Perpustakaan;
+use App\Models\Provinsi;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -22,34 +23,63 @@ class PerpustakaanFactory extends Factory
      */
     public function definition(): array
     {
-        $kabupaten = Kabupaten::factory();
+        $resolveKabupaten = static function (): Kabupaten {
+            $existing = Kabupaten::query()->where('kode', '3308')->first();
+
+            if ($existing) {
+                return $existing;
+            }
+
+            $provinsi = Provinsi::firstOrCreate(
+                ['kode' => '33'],
+                ['nama' => 'JAWA TENGAH'],
+            );
+
+            return Kabupaten::firstOrCreate(
+                ['kode' => '3308'],
+                [
+                    'provinsi_id' => $provinsi->id,
+                    'nama' => 'KABUPATEN MAGELANG',
+                    'tipe' => 'kabupaten',
+                ],
+            );
+        };
 
         return [
             'user_id' => User::factory()->mitra(),
-            'kabupaten_id' => $kabupaten,
-            'provinsi_id' => function (array $attributes) {
-                $kabupatenId = $attributes['kabupaten_id'];
-
-                return Kabupaten::query()->findOrFail($kabupatenId)->provinsi_id;
-            },
-            'npp' => fake()->unique()->numerify('################'),
-            'nama' => 'Perpustakaan '.fake()->company(),
+            'kabupaten_id' => fn (): int => $resolveKabupaten()->id,
+            'provinsi_id' => fn (array $attributes): int => Kabupaten::query()
+                ->findOrFail($attributes['kabupaten_id'])
+                ->provinsi_id,
+            'npp' => fake()->unique()->numerify('3308############'),
+            'nama' => mb_strtoupper('PERPUSTAKAAN '.fake()->company(), 'UTF-8'),
             'jenis_perpustakaan' => fake()->randomElement(JenisPerpustakaan::values()),
-            'status_kelembagaan' => fake()->randomElement(['Negeri', 'Swasta', 'Komunitas']),
-            'alamat' => fake()->streetAddress(),
-            'kecamatan' => 'Kecamatan '.fake()->citySuffix(),
-            'desa' => 'Desa '.fake()->lastName(),
-            'latitude' => fake()->latitude(-8.5, 5.5),
-            'longitude' => fake()->longitude(95.0, 141.0),
+            'status_kelembagaan' => fake()->randomElement(['NEGERI', 'SWASTA', 'KOMUNITAS']),
+            'nama_pengelola' => mb_strtoupper(fake()->name(), 'UTF-8'),
+            'kontak_pengelola' => fake()->numerify('08##########'),
+            'email_pengelola' => fake()->safeEmail(),
+            'alamat' => mb_strtoupper(fake()->streetAddress(), 'UTF-8'),
+            'kecamatan' => 'MUNGKID',
+            'desa' => 'SAWITAN',
+            'latitude' => fake()->latitude(-7.7, -7.3),
+            'longitude' => fake()->longitude(110.1, 110.4),
             'jumlah_pustakawan' => fake()->numberBetween(1, 10),
             'jumlah_tenaga_teknis' => fake()->numberBetween(0, 8),
             'jumlah_judul_buku' => fake()->numberBetween(100, 5000),
             'jumlah_eksemplar_buku' => fake()->numberBetween(200, 10000),
             'jumlah_koleksi_digital' => fake()->numberBetween(0, 500),
+            'jumlah_anggota' => fake()->numberBetween(10, 1200),
             'luas_gedung' => fake()->randomFloat(2, 36, 1500),
             'jumlah_pengunjung_bulanan' => fake()->numberBetween(50, 2000),
             'status_akreditasi' => fake()->randomElement(StatusAkreditasi::values()),
-            'jam_operasional' => 'Senin - Jumat, 08:00 - 16:00',
+            'badge_tpbis' => false,
+            'tahun_tpbis' => null,
+            'badge_akreditasi' => false,
+            'tahun_akreditasi' => null,
+            'badge_catatan' => null,
+            'badge_updated_at' => null,
+            'badge_updated_by' => null,
+            'jam_operasional' => 'SENIN - JUMAT, 08:00 - 16:00',
             'dokumen_sk_path' => null,
             'status' => StatusVerifikasi::Draft,
             'catatan_verifikasi' => null,
@@ -76,11 +106,11 @@ class PerpustakaanFactory extends Factory
         ]);
     }
 
-    public function revision(?string $catatan = 'Dokumen SK belum terbaca jelas.'): static
+    public function revision(?string $catatan = 'DOKUMEN SK BELUM TERBACA JELAS.'): static
     {
         return $this->state(fn (array $attributes) => [
             'status' => StatusVerifikasi::Revision,
-            'catatan_verifikasi' => $catatan,
+            'catatan_verifikasi' => $catatan !== null ? mb_strtoupper($catatan, 'UTF-8') : null,
             'verified_at' => null,
             'verified_by' => null,
         ]);
@@ -90,17 +120,17 @@ class PerpustakaanFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status' => StatusVerifikasi::Verified,
-            'catatan_verifikasi' => 'Data lengkap dan sesuai.',
+            'catatan_verifikasi' => 'DATA LENGKAP DAN SESUAI.',
             'verified_at' => now(),
             'verified_by' => $verifikator?->id ?? User::factory()->superadmin(),
         ]);
     }
 
-    public function suspended(?string $catatan = 'Data ditangguhkan sementara untuk audit.'): static
+    public function suspended(?string $catatan = 'DATA DITANGGUHKAN SEMENTARA UNTUK AUDIT.'): static
     {
         return $this->state(fn (array $attributes) => [
             'status' => StatusVerifikasi::Suspended,
-            'catatan_verifikasi' => $catatan,
+            'catatan_verifikasi' => $catatan !== null ? mb_strtoupper($catatan, 'UTF-8') : null,
         ]);
     }
 }

@@ -1,0 +1,253 @@
+<script setup>
+import { ref } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
+import ApplicationMark from '@/Components/ApplicationMark.vue';
+import ThemeToggle from '@/Components/ThemeToggle.vue';
+
+defineProps({
+    title: {
+        type: String,
+        default: 'Portal Direktori Perpustakaan',
+    },
+    canLogin: {
+        type: Boolean,
+        default: true,
+    },
+    canRegister: {
+        type: Boolean,
+        default: true,
+    },
+    kecamatanCount: {
+        type: Number,
+        default: 21,
+    },
+});
+
+const mobileMenuOpen = ref(false);
+
+const navLinkClass = (active) =>
+    active
+        ? 'text-[#1352B8] dark:text-blue-400 font-bold border-b-2 border-[#1352B8] dark:border-blue-400 pb-0.5'
+        : 'text-slate-600 dark:text-slate-300 hover:text-[#1352B8] dark:hover:text-blue-400 font-medium';
+
+const mobileNavLinkClass = (active) =>
+    active
+        ? 'bg-blue-50 dark:bg-blue-950/60 text-[#1352B8] dark:text-blue-300 font-bold'
+        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800';
+</script>
+
+<template>
+    <div class="min-h-screen flex flex-col bg-[#F4F7FB] dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors duration-200">
+        <Head :title="title" />
+
+        <!-- Top Institutional Info Strip -->
+        <div class="bg-[#061B40] dark:bg-slate-950 border-b border-white/10 text-slate-200 text-xs">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span class="font-medium text-white">
+                        Portal Resmi Pendataan Perpustakaan Berbasis NPP
+                    </span>
+                    <span v-if="$page.props.siteSettings?.kontak_email" class="hidden sm:inline text-slate-300">
+                        {{ $page.props.siteSettings.kontak_email }}
+                    </span>
+                    <span v-if="$page.props.siteSettings?.kontak_telepon" class="hidden md:inline text-slate-300">
+                        {{ $page.props.siteSettings.kontak_telepon }}
+                    </span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-teal-200">
+                    <span class="size-1.5 rounded-full bg-emerald-400" />
+                    Kabupaten Magelang &middot; {{ kecamatanCount || 21 }} Kecamatan
+                </span>
+            </div>
+        </div>
+
+        <!-- Sticky Navigation Header -->
+        <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur shadow-sm transition-colors duration-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+                <Link :href="route('welcome')" class="flex items-center gap-3 shrink-0">
+                    <ApplicationMark class="size-10 rounded-xl shadow-sm" />
+                    <div class="leading-tight">
+                        <div class="font-extrabold text-base tracking-tight text-[#082558] dark:text-white">
+                            {{ $page.props.siteSettings?.site_name ?? 'SITEMO NPP' }}
+                        </div>
+                        <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            {{ $page.props.siteSettings?.instansi_nama ?? 'DISPUSPA Kabupaten Magelang' }}
+                        </div>
+                    </div>
+                </Link>
+
+                <!-- Desktop Navigation -->
+                <nav class="hidden md:flex items-center gap-6 text-sm" aria-label="Navigasi utama">
+                    <Link
+                        :href="route('welcome')"
+                        class="transition-colors"
+                        :class="navLinkClass(route().current('welcome'))"
+                    >
+                        Beranda
+                    </Link>
+                    <Link
+                        :href="route('statistik.index')"
+                        class="transition-colors"
+                        :class="navLinkClass(route().current('statistik.*'))"
+                    >
+                        Statistik
+                    </Link>
+                    <Link
+                        :href="route('data-npp.index')"
+                        class="transition-colors"
+                        :class="navLinkClass(route().current('data-npp.*'))"
+                    >
+                        Data NPP
+                    </Link>
+                    <Link
+                        :href="route('kalender-event.index')"
+                        class="transition-colors"
+                        :class="navLinkClass(route().current('kalender-event.*'))"
+                    >
+                        Kalender Event
+                    </Link>
+                </nav>
+
+                <!-- Right Actions -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <ThemeToggle />
+
+                    <div v-if="canLogin" class="hidden sm:flex items-center gap-2">
+                        <Link
+                            v-if="$page.props.auth?.user"
+                            :href="route('dashboard')"
+                            class="inline-flex items-center gap-1.5 rounded-lg bg-[#1352B8] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#0B3B8C] transition"
+                        >
+                            Buka Dashboard
+                        </Link>
+                        <template v-else>
+                            <a
+                                :href="route('login')"
+                                class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-semibold text-[#0B3B8C] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 transition"
+                            >
+                                Masuk
+                            </a>
+                            <a
+                                v-if="canRegister"
+                                :href="route('register')"
+                                class="inline-flex items-center rounded-lg bg-[#1352B8] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#0B3B8C] transition"
+                            >
+                                Daftar Mitra
+                            </a>
+                        </template>
+                    </div>
+
+                    <!-- Mobile Menu Toggle -->
+                    <button
+                        type="button"
+                        class="md:hidden inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        aria-label="Buka menu navigasi"
+                        :aria-expanded="mobileMenuOpen"
+                        @click="mobileMenuOpen = !mobileMenuOpen"
+                    >
+                        <svg v-if="!mobileMenuOpen" class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                        </svg>
+                        <svg v-else class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Drawer -->
+            <div v-if="mobileMenuOpen" class="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-2">
+                <Link
+                    :href="route('welcome')"
+                    class="block rounded-lg px-3 py-2 text-sm transition"
+                    :class="mobileNavLinkClass(route().current('welcome'))"
+                    @click="mobileMenuOpen = false"
+                >
+                    Beranda
+                </Link>
+                <Link
+                    :href="route('statistik.index')"
+                    class="block rounded-lg px-3 py-2 text-sm transition"
+                    :class="mobileNavLinkClass(route().current('statistik.*'))"
+                    @click="mobileMenuOpen = false"
+                >
+                    Statistik
+                </Link>
+                <Link
+                    :href="route('data-npp.index')"
+                    class="block rounded-lg px-3 py-2 text-sm transition"
+                    :class="mobileNavLinkClass(route().current('data-npp.*'))"
+                    @click="mobileMenuOpen = false"
+                >
+                    Data NPP
+                </Link>
+                <Link
+                    :href="route('kalender-event.index')"
+                    class="block rounded-lg px-3 py-2 text-sm transition"
+                    :class="mobileNavLinkClass(route().current('kalender-event.*'))"
+                    @click="mobileMenuOpen = false"
+                >
+                    Kalender Event
+                </Link>
+
+                <div v-if="canLogin" class="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2 sm:hidden">
+                    <Link
+                        v-if="$page.props.auth?.user"
+                        :href="route('dashboard')"
+                        class="w-full text-center rounded-lg bg-[#1352B8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0B3B8C] transition"
+                        @click="mobileMenuOpen = false"
+                    >
+                        Buka Dashboard
+                    </Link>
+                    <template v-else>
+                        <a
+                            :href="route('login')"
+                            class="w-full text-center rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-[#0B3B8C] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 transition"
+                            @click="mobileMenuOpen = false"
+                        >
+                            Masuk
+                        </a>
+                        <a
+                            v-if="canRegister"
+                            :href="route('register')"
+                            class="w-full text-center rounded-lg bg-[#1352B8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0B3B8C] transition"
+                            @click="mobileMenuOpen = false"
+                        >
+                            Daftar Mitra
+                        </a>
+                    </template>
+                </div>
+            </div>
+        </header>
+
+        <!-- Page Content -->
+        <main class="flex-1">
+            <slot />
+        </main>
+
+        <!-- Institutional Footer -->
+        <footer class="bg-[#061B40] dark:bg-slate-950 text-slate-300 border-t border-white/10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+                <div class="flex items-center gap-3">
+                    <ApplicationMark class="size-8 rounded-lg" />
+                    <div>
+                        <div class="font-bold text-white">{{ $page.props.siteSettings?.site_name ?? 'SITEMO NPP' }}</div>
+                        <div class="text-slate-400">{{ $page.props.siteSettings?.instansi_nama ?? 'DISPUSPA Kabupaten Magelang' }}</div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-4 text-slate-300">
+                    <Link :href="route('welcome')" class="hover:text-white transition">Beranda</Link>
+                    <Link :href="route('statistik.index')" class="hover:text-white transition">Statistik</Link>
+                    <Link :href="route('data-npp.index')" class="hover:text-white transition">Data NPP</Link>
+                    <Link :href="route('kalender-event.index')" class="hover:text-white transition">Kalender Event</Link>
+                </div>
+                <div class="text-center sm:text-right space-y-0.5 text-slate-400">
+                    <div>
+                        {{ [$page.props.siteSettings?.kontak_alamat, $page.props.siteSettings?.kontak_email, $page.props.siteSettings?.kontak_telepon].filter(Boolean).join(' • ') }}
+                    </div>
+                    <div>&copy; {{ new Date().getFullYear() }} {{ $page.props.siteSettings?.instansi_nama ?? 'DISPUSPA Kabupaten Magelang' }}. Seluruh hak cipta dilindungi.</div>
+                </div>
+            </div>
+        </footer>
+    </div>
+</template>

@@ -22,7 +22,7 @@ class VerifikasiLogFactory extends Factory
     {
         return [
             'perpustakaan_id' => Perpustakaan::factory(),
-            'verifikator_id' => User::factory()->adminKabupaten(),
+            'verifikator_id' => User::factory()->adminBidangPerpustakaan(),
             'status_sebelumnya' => StatusVerifikasi::Pending,
             'status_sesudahnya' => StatusVerifikasi::Verified,
             'catatan' => fake()->sentence(),

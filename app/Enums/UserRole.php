@@ -5,14 +5,16 @@ namespace App\Enums;
 enum UserRole: string
 {
     case Superadmin = 'superadmin';
-    case AdminKabupaten = 'admin_kabupaten';
+    case AdminBidangPerpustakaan = 'admin_bidang_perpustakaan';
+    case Pustakawan = 'pustakawan';
     case Mitra = 'mitra';
 
     public function label(): string
     {
         return match ($this) {
             self::Superadmin => 'Superadmin',
-            self::AdminKabupaten => 'Admin Kabupaten/Kota',
+            self::AdminBidangPerpustakaan => 'Admin Bidang Perpustakaan',
+            self::Pustakawan => 'Pustakawan',
             self::Mitra => 'Mitra Perpustakaan',
         };
     }

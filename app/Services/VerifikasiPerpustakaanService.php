@@ -47,8 +47,9 @@ class VerifikasiPerpustakaanService
             return $perpustakaan;
         });
 
-        Cache::forget("stats:kabupaten:{$updated->kabupaten_id}");
+        Cache::forget('stats:bidang');
         Cache::forget('stats:global');
+        Cache::forget('stats:public');
 
         $updated->loadMissing('user');
 

@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Superadmin\StoreKabupatenRequest;
-use App\Http\Requests\Superadmin\StoreProvinsiRequest;
-use App\Http\Requests\Superadmin\UpdateKabupatenRequest;
-use App\Http\Requests\Superadmin\UpdateProvinsiRequest;
-use App\Models\Kabupaten;
-use App\Models\Provinsi;
+use App\Http\Requests\Superadmin\StoreDesaRequest;
+use App\Http\Requests\Superadmin\StoreKecamatanRequest;
+use App\Http\Requests\Superadmin\UpdateDesaRequest;
+use App\Http\Requests\Superadmin\UpdateKecamatanRequest;
+use App\Models\Desa;
+use App\Models\Kecamatan;
+use App\Models\Perpustakaan;
 use App\Services\WilayahCacheService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,127 +23,231 @@ class MasterWilayahController extends Controller
 
     public function index(Request $request): Response
     {
+        $magelang = $this->wilayahCache->getDefaultKabupaten();
         $search = trim((string) $request->query('search', ''));
-        $provinsiId = (string) $request->query('provinsi_id', '');
+        $desaSearch = trim((string) $request->query('desa_search', ''));
+        $kecamatanFilterId = $request->query('kecamatan_id') ? (int) $request->query('kecamatan_id') : null;
+        $activeTab = (string) $request->query('tab', 'desa');
 
-        $provinsis = Provinsi::query()
-            ->withCount(['kabupatens', 'perpustakaans'])
-            ->orderBy('kode')
-            ->get(['id', 'kode', 'nama']);
+        $countsByKecamatan = Perpustakaan::query()
+            ->selectRaw('kecamatan, COUNT(*) as total')
+            ->whereNotNull('kecamatan')
+            ->groupBy('kecamatan')
+            ->pluck('total', 'kecamatan');
 
-        $kabupatenQuery = Kabupaten::query()
-            ->with('provinsi:id,nama')
-            ->withCount(['perpustakaans', 'users'])
-            ->orderBy('kode');
+        $countsByKecamatanDesa = Perpustakaan::query()
+            ->selectRaw('kecamatan, desa, COUNT(*) as total')
+            ->whereNotNull('kecamatan')
+            ->whereNotNull('desa')
+            ->groupBy('kecamatan', 'desa')
+            ->get()
+            ->mapWithKeys(fn ($row): array => [
+                $row->kecamatan.'||'.$row->desa => (int) $row->total,
+            ]);
 
-        if ($provinsiId !== '') {
-            $kabupatenQuery->where('provinsi_id', (int) $provinsiId);
-        }
+        $query = Kecamatan::query()->withCount('desas')->orderBy('kode');
 
         if ($search !== '') {
-            $kabupatenQuery->where(function ($subQuery) use ($search): void {
-                $subQuery->where('kode', 'like', "%{$search}%")
-                    ->orWhere('nama', 'like', "%{$search}%");
+            $searchLower = '%'.mb_strtolower($search, 'UTF-8').'%';
+            $query->where(function ($subQuery) use ($searchLower): void {
+                $subQuery->whereRaw('LOWER(kode) LIKE ?', [$searchLower])
+                    ->orWhereRaw('LOWER(nama) LIKE ?', [$searchLower]);
             });
         }
 
-        $kabupatens = $kabupatenQuery
-            ->paginate(15)
+        $kecamatans = $query
+            ->paginate(25)
             ->withQueryString()
-            ->through(fn (Kabupaten $kab): array => [
-                'id' => $kab->id,
-                'provinsi_id' => $kab->provinsi_id,
-                'provinsi_nama' => $kab->provinsi?->nama,
-                'kode' => $kab->kode,
-                'nama' => $kab->nama,
-                'tipe' => $kab->tipe,
-                'perpustakaans_count' => $kab->perpustakaans_count,
-                'users_count' => $kab->users_count,
+            ->through(fn (Kecamatan $kec): array => [
+                'id' => $kec->id,
+                'kode' => $kec->kode,
+                'nama' => $kec->nama,
+                'desas_count' => (int) $kec->desas_count,
+                'perpustakaans_count' => (int) ($countsByKecamatan->get($kec->nama) ?? 0),
             ]);
 
+        $kecamatanOptions = Kecamatan::query()
+            ->orderBy('nama')
+            ->get(['id', 'kode', 'nama'])
+            ->map(fn (Kecamatan $kec): array => [
+                'id' => $kec->id,
+                'kode' => $kec->kode,
+                'nama' => $kec->nama,
+            ])
+            ->values()
+            ->all();
+
+        $groupedQuery = Kecamatan::query()
+            ->orderBy('kode')
+            ->with(['desas' => function ($desaQuery) use ($desaSearch): void {
+                $desaQuery->orderBy('tipe', 'desc')->orderBy('nama');
+                if ($desaSearch !== '') {
+                    $desaSearchLower = '%'.mb_strtolower($desaSearch, 'UTF-8').'%';
+                    $desaQuery->where(function ($subQuery) use ($desaSearchLower): void {
+                        $subQuery->whereRaw('LOWER(nama) LIKE ?', [$desaSearchLower])
+                            ->orWhereRaw('LOWER(kode) LIKE ?', [$desaSearchLower]);
+                    });
+                }
+            }]);
+
+        if ($kecamatanFilterId !== null) {
+            $groupedQuery->where('id', $kecamatanFilterId);
+        }
+
+        $groupedDesas = $groupedQuery
+            ->get()
+            ->filter(fn (Kecamatan $kec): bool => $desaSearch === '' || $kec->desas->isNotEmpty())
+            ->map(fn (Kecamatan $kec): array => [
+                'id' => $kec->id,
+                'kode' => $kec->kode,
+                'nama' => $kec->nama,
+                'total_desa' => $kec->desas->where('tipe', 'desa')->count(),
+                'total_kelurahan' => $kec->desas->where('tipe', 'kelurahan')->count(),
+                'desas' => $kec->desas
+                    ->map(fn (Desa $desa): array => [
+                        'id' => $desa->id,
+                        'kecamatan_id' => $desa->kecamatan_id,
+                        'kode' => $desa->kode,
+                        'nama' => $desa->nama,
+                        'tipe' => $desa->tipe,
+                        'perpustakaans_count' => (int) ($countsByKecamatanDesa->get($kec->nama.'||'.$desa->nama) ?? 0),
+                    ])
+                    ->values()
+                    ->all(),
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('Superadmin/Wilayah/Index', [
-            'provinsis' => $provinsis,
-            'kabupatens' => $kabupatens,
+            'kecamatans' => $kecamatans,
+            'kecamatanOptions' => $kecamatanOptions,
+            'groupedDesas' => $groupedDesas,
+            'summary' => [
+                'total_kecamatan' => Kecamatan::query()->count(),
+                'total_desa' => Desa::query()->where('tipe', 'desa')->count(),
+                'total_kelurahan' => Desa::query()->where('tipe', 'kelurahan')->count(),
+            ],
             'filters' => [
                 'search' => $search,
-                'provinsi_id' => $provinsiId,
+                'desa_search' => $desaSearch,
+                'kecamatan_id' => $kecamatanFilterId,
+                'tab' => $activeTab,
             ],
+            'wilayah' => "{$magelang['nama']}, {$magelang['provinsi_nama']}",
         ]);
     }
 
-    public function storeProvinsi(StoreProvinsiRequest $request): RedirectResponse
+    public function storeKecamatan(StoreKecamatanRequest $request): RedirectResponse
     {
-        Provinsi::create($request->validated());
+        $magelang = $this->wilayahCache->getDefaultKabupaten();
 
-        $this->wilayahCache->forgetAll();
-        Cache::forget('stats:global');
+        Kecamatan::create([
+            'kabupaten_id' => $magelang['id'],
+            'kode' => $request->validated('kode'),
+            'nama' => $request->validated('nama'),
+        ]);
 
-        return redirect()->route('superadmin.wilayah.index')
-            ->with('success', 'Master provinsi berhasil ditambahkan.');
+        $this->forgetCaches();
+
+        return redirect()->route('superadmin.wilayah.index', ['tab' => 'kecamatan'])
+            ->with('success', 'Master kecamatan berhasil ditambahkan.');
     }
 
-    public function updateProvinsi(UpdateProvinsiRequest $request, Provinsi $provinsi): RedirectResponse
+    public function updateKecamatan(UpdateKecamatanRequest $request, Kecamatan $kecamatan): RedirectResponse
     {
-        $provinsi->update($request->validated());
+        $oldNama = $kecamatan->nama;
+        $newNama = $request->validated('nama');
 
-        $this->wilayahCache->forgetAll();
-        Cache::forget('stats:global');
+        $kecamatan->update($request->validated());
 
-        return redirect()->route('superadmin.wilayah.index')
-            ->with('success', 'Master provinsi berhasil diperbarui.');
-    }
-
-    public function destroyProvinsi(Provinsi $provinsi): RedirectResponse
-    {
-        if ($provinsi->kabupatens()->exists() || $provinsi->perpustakaans()->exists()) {
-            return redirect()->route('superadmin.wilayah.index')
-                ->with('error', 'Provinsi tidak dapat dihapus karena masih memiliki data kabupaten/kota atau perpustakaan.');
+        if ($oldNama !== $newNama) {
+            Perpustakaan::query()
+                ->where('kecamatan', $oldNama)
+                ->update(['kecamatan' => $newNama]);
         }
 
-        $provinsi->delete();
+        $this->forgetCaches();
 
-        $this->wilayahCache->forgetAll();
-        Cache::forget('stats:global');
-
-        return redirect()->route('superadmin.wilayah.index')
-            ->with('success', 'Master provinsi berhasil dihapus.');
+        return redirect()->route('superadmin.wilayah.index', ['tab' => 'kecamatan'])
+            ->with('success', 'Master kecamatan berhasil diperbarui.');
     }
 
-    public function storeKabupaten(StoreKabupatenRequest $request): RedirectResponse
+    public function destroyKecamatan(Kecamatan $kecamatan): RedirectResponse
     {
-        Kabupaten::create($request->validated());
-
-        $this->wilayahCache->forgetAll();
-        Cache::forget('stats:global');
-
-        return redirect()->route('superadmin.wilayah.index')
-            ->with('success', 'Master kabupaten/kota berhasil ditambahkan.');
-    }
-
-    public function updateKabupaten(UpdateKabupatenRequest $request, Kabupaten $kabupaten): RedirectResponse
-    {
-        $kabupaten->update($request->validated());
-
-        $this->wilayahCache->forgetAll();
-        Cache::forget('stats:global');
-
-        return redirect()->route('superadmin.wilayah.index')
-            ->with('success', 'Master kabupaten/kota berhasil diperbarui.');
-    }
-
-    public function destroyKabupaten(Kabupaten $kabupaten): RedirectResponse
-    {
-        if ($kabupaten->perpustakaans()->exists() || $kabupaten->users()->exists()) {
-            return redirect()->route('superadmin.wilayah.index')
-                ->with('error', 'Kabupaten/kota tidak dapat dihapus karena masih terkait dengan data perpustakaan atau admin.');
+        if (Perpustakaan::query()->where('kecamatan', $kecamatan->nama)->exists()) {
+            return redirect()->route('superadmin.wilayah.index', ['tab' => 'kecamatan'])
+                ->with('error', 'Kecamatan tidak dapat dihapus karena masih digunakan oleh data perpustakaan.');
         }
 
-        $kabupaten->delete();
+        if ($kecamatan->desas()->exists()) {
+            return redirect()->route('superadmin.wilayah.index', ['tab' => 'kecamatan'])
+                ->with('error', 'Kecamatan tidak dapat dihapus karena masih memiliki data desa/kelurahan.');
+        }
 
+        $kecamatan->delete();
+        $this->forgetCaches();
+
+        return redirect()->route('superadmin.wilayah.index', ['tab' => 'kecamatan'])
+            ->with('success', 'Master kecamatan berhasil dihapus.');
+    }
+
+    public function storeDesa(StoreDesaRequest $request): RedirectResponse
+    {
+        Desa::create($request->validated());
+        $this->forgetCaches();
+
+        return redirect()->route('superadmin.wilayah.index', [
+            'tab' => 'desa',
+            'kecamatan_id' => $request->validated('kecamatan_id'),
+        ])->with('success', 'Master desa/kelurahan berhasil ditambahkan.');
+    }
+
+    public function updateDesa(UpdateDesaRequest $request, Desa $desa): RedirectResponse
+    {
+        $oldKecamatanNama = $desa->kecamatan?->nama;
+        $oldNama = $desa->nama;
+
+        $desa->update($request->validated());
+        $desa->load('kecamatan:id,nama');
+
+        if ($oldKecamatanNama !== null && $oldNama !== $desa->nama) {
+            Perpustakaan::query()
+                ->where('kecamatan', $oldKecamatanNama)
+                ->where('desa', $oldNama)
+                ->update([
+                    'kecamatan' => $desa->kecamatan?->nama ?? $oldKecamatanNama,
+                    'desa' => $desa->nama,
+                ]);
+        }
+
+        $this->forgetCaches();
+
+        return redirect()->route('superadmin.wilayah.index', [
+            'tab' => 'desa',
+            'kecamatan_id' => $desa->kecamatan_id,
+        ])->with('success', 'Master desa/kelurahan berhasil diperbarui.');
+    }
+
+    public function destroyDesa(Desa $desa): RedirectResponse
+    {
+        $kecamatanNama = $desa->kecamatan?->nama;
+
+        if ($kecamatanNama && Perpustakaan::query()->where('kecamatan', $kecamatanNama)->where('desa', $desa->nama)->exists()) {
+            return redirect()->route('superadmin.wilayah.index', ['tab' => 'desa'])
+                ->with('error', 'Desa/kelurahan tidak dapat dihapus karena masih digunakan oleh data perpustakaan.');
+        }
+
+        $desa->delete();
+        $this->forgetCaches();
+
+        return redirect()->route('superadmin.wilayah.index', ['tab' => 'desa'])
+            ->with('success', 'Master desa/kelurahan berhasil dihapus.');
+    }
+
+    private function forgetCaches(): void
+    {
         $this->wilayahCache->forgetAll();
         Cache::forget('stats:global');
-
-        return redirect()->route('superadmin.wilayah.index')
-            ->with('success', 'Master kabupaten/kota berhasil dihapus.');
+        Cache::forget('stats:public');
     }
 }

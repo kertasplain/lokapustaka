@@ -37,4 +37,9 @@ class Kabupaten extends Model
     {
         return $this->hasMany(Perpustakaan::class);
     }
+
+    public function kecamatans(): HasMany
+    {
+        return $this->hasMany(Kecamatan::class);
+    }
 }

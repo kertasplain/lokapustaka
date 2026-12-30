@@ -1,11 +1,56 @@
 <script setup>
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import InputError from '@/Components/InputError.vue';
+import InputLabel from '@/Components/InputLabel.vue';
+import PrimaryButton from '@/Components/PrimaryButton.vue';
+import TextInput from '@/Components/TextInput.vue';
 
 const props = defineProps({
     perpustakaan: Object,
+    kunjunganBulanans: {
+        type: Array,
+        default: () => [],
+    },
+    rekapSummary: {
+        type: Object,
+        default: () => ({}),
+    },
     logs: Array,
 });
+
+const rekapForm = useForm({
+    tahun: props.rekapSummary?.tahun_ini ?? new Date().getFullYear(),
+    bulan: props.rekapSummary?.bulan_ini ?? new Date().getMonth() + 1,
+    jumlah_kunjungan: 0,
+    jumlah_anggota_baru: 0,
+    catatan: '',
+});
+
+const submitRekap = () => {
+    rekapForm.post(route('mitra.perpustakaan.kunjungan.store', props.perpustakaan.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            rekapForm.reset('catatan');
+        },
+    });
+};
+
+const editRekap = (item) => {
+    rekapForm.tahun = item.tahun;
+    rekapForm.bulan = item.bulan;
+    rekapForm.jumlah_kunjungan = item.jumlah_kunjungan;
+    rekapForm.jumlah_anggota_baru = item.jumlah_anggota_baru;
+    rekapForm.catatan = item.catatan ?? '';
+};
+
+const destroyRekap = (item) => {
+    if (window.confirm(`Hapus rekap kunjungan periode ${item.periode_label}?`)) {
+        router.delete(route('mitra.perpustakaan.kunjungan.destroy', [props.perpustakaan.id, item.id]), {
+            preserveScroll: true,
+        });
+    }
+};
 
 const statusBadgeClass = (value) => {
     switch (value) {
@@ -37,7 +82,15 @@ const destroyItem = () => {
                     <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
                         {{ perpustakaan.nama }}
                     </h2>
-                    <p class="text-sm font-mono text-gray-500 dark:text-gray-400">NPP: {{ perpustakaan.npp }}</p>
+                    <div class="mt-1 flex flex-wrap items-center gap-2">
+                        <p class="text-sm font-mono text-gray-500 dark:text-gray-400">NPP: {{ perpustakaan.npp }}</p>
+                        <span v-if="perpustakaan.badge_tpbis" class="inline-flex rounded-full bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 px-2.5 py-0.5 text-xs font-semibold">
+                            SUDAH TPBIS<template v-if="perpustakaan.tahun_tpbis"> ({{ perpustakaan.tahun_tpbis }})</template>
+                        </span>
+                        <span v-if="perpustakaan.badge_akreditasi" class="inline-flex rounded-full bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300 px-2.5 py-0.5 text-xs font-semibold">
+                            SUDAH AKREDITASI<template v-if="perpustakaan.tahun_akreditasi"> ({{ perpustakaan.tahun_akreditasi }})</template>
+                        </span>
+                    </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold" :class="statusBadgeClass(perpustakaan.status)">
@@ -84,10 +137,13 @@ const destroyItem = () => {
 
                 <div class="bg-white dark:bg-gray-800 shadow sm:rounded-lg p-6 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
                     <div>
-                        <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-3 border-b border-gray-200 dark:border-gray-700 pb-2">Identitas</h3>
+                        <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-3 border-b border-gray-200 dark:border-gray-700 pb-2">Identitas &amp; Pengelola</h3>
                         <dl class="space-y-2">
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Jenis</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.jenis_label }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Status Kelembagaan</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.status_kelembagaan || '-' }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-gray-500">Nama Pengelola</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.nama_pengelola || '-' }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-gray-500">Kontak Pengelola</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.kontak_pengelola || '-' }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-gray-500">Email Pengelola</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.email_pengelola || '-' }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Akreditasi</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.akreditasi_label }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Jam Operasional</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.jam_operasional || '-' }}</dd></div>
                         </dl>
@@ -105,22 +161,28 @@ const destroyItem = () => {
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-3 border-b border-gray-200 dark:border-gray-700 pb-2">SDM & Koleksi</h3>
+                        <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-3 border-b border-gray-200 dark:border-gray-700 pb-2">SDM, Koleksi &amp; Anggota</h3>
                         <dl class="space-y-2">
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Pustakawan</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.jumlah_pustakawan }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Tenaga Teknis</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.jumlah_tenaga_teknis }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Judul Buku</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.jumlah_judul_buku }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Eksemplar Buku</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.jumlah_eksemplar_buku }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Koleksi Digital</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.jumlah_koleksi_digital }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-gray-500">Jumlah Anggota</dt><dd class="font-semibold text-gray-900 dark:text-gray-100">{{ perpustakaan.jumlah_anggota ?? 0 }}</dd></div>
                         </dl>
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-3 border-b border-gray-200 dark:border-gray-700 pb-2">Sarana & Dokumen</h3>
+                        <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-3 border-b border-gray-200 dark:border-gray-700 pb-2">Sarana, TPBIS, Akreditasi &amp; Dokumen</h3>
                         <dl class="space-y-2">
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Luas Gedung</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.luas_gedung ? `${perpustakaan.luas_gedung} m²` : '-' }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Pengunjung / Bulan</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.jumlah_pengunjung_bulanan }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-gray-500">Status TPBIS</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.badge_tpbis ? `Sudah TPBIS${perpustakaan.tahun_tpbis ? ` (${perpustakaan.tahun_tpbis})` : ''}` : 'Belum' }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-gray-500">Status Akreditasi</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.badge_akreditasi ? `Sudah Akreditasi${perpustakaan.tahun_akreditasi ? ` (${perpustakaan.tahun_akreditasi})` : ''}` : 'Belum' }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Terverifikasi Pada</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.verified_at || '-' }}</dd></div>
+                            <div v-if="perpustakaan.badge_catatan" class="text-xs text-gray-500 dark:text-gray-400">
+                                Keterangan TPBIS &amp; Akreditasi: {{ perpustakaan.badge_catatan }}
+                            </div>
                             <div class="pt-2">
                                 <a
                                     v-if="perpustakaan.has_dokumen"
@@ -133,6 +195,111 @@ const destroyItem = () => {
                                 <span v-else class="text-gray-500 italic">Belum ada dokumen SK yang diunggah.</span>
                             </div>
                         </dl>
+                    </div>
+                </div>
+
+                <!-- Rekap Kunjungan Bulanan -->
+                <div class="bg-white dark:bg-gray-800 shadow sm:rounded-lg p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 dark:border-gray-700 pb-3">
+                        <div>
+                            <h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">
+                                Rekap Kunjungan Bulanan
+                            </h3>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">
+                                Mitra diminta memperbarui rekap jumlah kunjungan setiap 1 bulan sekali.
+                            </p>
+                        </div>
+                        <span
+                            v-if="rekapSummary.sudah_bulan_ini"
+                            class="inline-flex rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 px-3 py-1 text-xs font-semibold"
+                        >
+                            Sudah Rekap {{ rekapSummary.periode_bulan_ini_label }}
+                        </span>
+                        <span
+                            v-else
+                            class="inline-flex rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-3 py-1 text-xs font-semibold"
+                        >
+                            Belum Rekap {{ rekapSummary.periode_bulan_ini_label }}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                        <div class="rounded-lg bg-gray-50 dark:bg-gray-900/50 p-4">
+                            <div class="text-xs text-gray-500">Total Kunjungan Tahun {{ rekapSummary.tahun_ini }}</div>
+                            <div class="mt-1 text-xl font-bold text-indigo-600 dark:text-indigo-400">{{ rekapSummary.total_kunjungan_tahun_ini ?? 0 }}</div>
+                        </div>
+                        <div class="rounded-lg bg-gray-50 dark:bg-gray-900/50 p-4">
+                            <div class="text-xs text-gray-500">Rata-rata Kunjungan / Bulan ({{ rekapSummary.tahun_ini }})</div>
+                            <div class="mt-1 text-xl font-bold text-teal-600 dark:text-teal-400">{{ rekapSummary.rata_rata_bulanan ?? 0 }}</div>
+                        </div>
+                    </div>
+
+                    <form v-if="perpustakaan.can_manage_kunjungan" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end bg-gray-50 dark:bg-gray-900/40 rounded-lg p-4" @submit.prevent="submitRekap">
+                        <div>
+                            <InputLabel for="rekap_bulan" value="Bulan *" />
+                            <select id="rekap_bulan" v-model="rekapForm.bulan" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 text-sm">
+                                <option v-for="option in rekapSummary.bulan_options" :key="option.value" :value="option.value">
+                                    {{ option.label }}
+                                </option>
+                            </select>
+                            <InputError :message="rekapForm.errors.bulan" class="mt-1" />
+                        </div>
+                        <div>
+                            <InputLabel for="rekap_tahun" value="Tahun *" />
+                            <TextInput id="rekap_tahun" v-model="rekapForm.tahun" type="number" min="2020" max="2100" class="mt-1 block w-full text-sm" required />
+                            <InputError :message="rekapForm.errors.tahun" class="mt-1" />
+                        </div>
+                        <div>
+                            <InputLabel for="rekap_kunjungan" value="Jumlah Kunjungan *" />
+                            <TextInput id="rekap_kunjungan" v-model="rekapForm.jumlah_kunjungan" type="number" min="0" class="mt-1 block w-full text-sm" required />
+                            <InputError :message="rekapForm.errors.jumlah_kunjungan" class="mt-1" />
+                        </div>
+                        <div>
+                            <InputLabel for="rekap_anggota_baru" value="Anggota Baru" />
+                            <TextInput id="rekap_anggota_baru" v-model="rekapForm.jumlah_anggota_baru" type="number" min="0" class="mt-1 block w-full text-sm" />
+                            <InputError :message="rekapForm.errors.jumlah_anggota_baru" class="mt-1" />
+                        </div>
+                        <div class="md:col-span-3">
+                            <InputLabel for="rekap_catatan" value="Catatan (Opsional)" />
+                            <TextInput id="rekap_catatan" v-model="rekapForm.catatan" type="text" class="mt-1 block w-full text-sm" placeholder="Contoh: Kunjungan kegiatan literasi desa" />
+                            <InputError :message="rekapForm.errors.catatan" class="mt-1" />
+                        </div>
+                        <div>
+                            <PrimaryButton type="submit" class="w-full justify-center" :disabled="rekapForm.processing">
+                                Simpan Rekap
+                            </PrimaryButton>
+                        </div>
+                    </form>
+
+                    <div v-if="kunjunganBulanans.length === 0" class="text-sm text-gray-500 dark:text-gray-400">
+                        Belum ada rekap kunjungan bulanan yang tercatat.
+                    </div>
+                    <div v-else class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                            <thead class="bg-gray-50 dark:bg-gray-900/50">
+                                <tr>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Periode</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Kunjungan</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Anggota Baru</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Catatan</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Diperbarui</th>
+                                    <th v-if="perpustakaan.can_manage_kunjungan" class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                                <tr v-for="item in kunjunganBulanans" :key="item.id">
+                                    <td class="px-4 py-2 font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap">{{ item.periode_label }}</td>
+                                    <td class="px-4 py-2 text-gray-700 dark:text-gray-300">{{ item.jumlah_kunjungan }}</td>
+                                    <td class="px-4 py-2 text-gray-700 dark:text-gray-300">{{ item.jumlah_anggota_baru }}</td>
+                                    <td class="px-4 py-2 text-gray-600 dark:text-gray-400">{{ item.catatan || '-' }}</td>
+                                    <td class="px-4 py-2 text-xs text-gray-500 whitespace-nowrap">{{ item.updated_at }}</td>
+                                    <td v-if="perpustakaan.can_manage_kunjungan" class="px-4 py-2 text-right whitespace-nowrap space-x-2">
+                                        <button type="button" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline" @click="editRekap(item)">Edit</button>
+                                        <button type="button" class="text-xs text-red-600 dark:text-red-400 hover:underline" @click="destroyRekap(item)">Hapus</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 

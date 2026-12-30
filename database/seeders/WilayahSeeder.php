@@ -2,8 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\Desa;
 use App\Models\Kabupaten;
+use App\Models\Kecamatan;
 use App\Models\Provinsi;
+use App\Support\Uppercase;
 use Illuminate\Database\Seeder;
 
 class WilayahSeeder extends Seeder
@@ -13,113 +16,159 @@ class WilayahSeeder extends Seeder
      */
     public function run(): void
     {
-        $provinsis = [
-            ['kode' => '11', 'nama' => 'Aceh'],
-            ['kode' => '12', 'nama' => 'Sumatera Utara'],
-            ['kode' => '13', 'nama' => 'Sumatera Barat'],
-            ['kode' => '14', 'nama' => 'Riau'],
-            ['kode' => '15', 'nama' => 'Jambi'],
-            ['kode' => '16', 'nama' => 'Sumatera Selatan'],
-            ['kode' => '17', 'nama' => 'Bengkulu'],
-            ['kode' => '18', 'nama' => 'Lampung'],
-            ['kode' => '19', 'nama' => 'Kepulauan Bangka Belitung'],
-            ['kode' => '21', 'nama' => 'Kepulauan Riau'],
-            ['kode' => '31', 'nama' => 'DKI Jakarta'],
-            ['kode' => '32', 'nama' => 'Jawa Barat'],
-            ['kode' => '33', 'nama' => 'Jawa Tengah'],
-            ['kode' => '34', 'nama' => 'DI Yogyakarta'],
-            ['kode' => '35', 'nama' => 'Jawa Timur'],
-            ['kode' => '36', 'nama' => 'Banten'],
-            ['kode' => '51', 'nama' => 'Bali'],
-            ['kode' => '52', 'nama' => 'Nusa Tenggara Barat'],
-            ['kode' => '53', 'nama' => 'Nusa Tenggara Timur'],
-            ['kode' => '61', 'nama' => 'Kalimantan Barat'],
-            ['kode' => '62', 'nama' => 'Kalimantan Tengah'],
-            ['kode' => '63', 'nama' => 'Kalimantan Selatan'],
-            ['kode' => '64', 'nama' => 'Kalimantan Timur'],
-            ['kode' => '65', 'nama' => 'Kalimantan Utara'],
-            ['kode' => '71', 'nama' => 'Sulawesi Utara'],
-            ['kode' => '72', 'nama' => 'Sulawesi Tengah'],
-            ['kode' => '73', 'nama' => 'Sulawesi Selatan'],
-            ['kode' => '74', 'nama' => 'Sulawesi Tenggara'],
-            ['kode' => '75', 'nama' => 'Gorontalo'],
-            ['kode' => '76', 'nama' => 'Sulawesi Barat'],
-            ['kode' => '81', 'nama' => 'Maluku'],
-            ['kode' => '82', 'nama' => 'Maluku Utara'],
-            ['kode' => '91', 'nama' => 'Papua'],
-            ['kode' => '92', 'nama' => 'Papua Barat'],
-            ['kode' => '93', 'nama' => 'Papua Selatan'],
-            ['kode' => '94', 'nama' => 'Papua Tengah'],
-            ['kode' => '95', 'nama' => 'Papua Pegunungan'],
-            ['kode' => '96', 'nama' => 'Papua Barat Daya'],
+        $provinsi = Provinsi::updateOrCreate(
+            ['kode' => '33'],
+            ['nama' => 'JAWA TENGAH'],
+        );
+
+        $kabupaten = Kabupaten::updateOrCreate(
+            ['kode' => '3308'],
+            [
+                'provinsi_id' => $provinsi->id,
+                'nama' => 'KABUPATEN MAGELANG',
+                'tipe' => 'kabupaten',
+            ],
+        );
+
+        $kecamatans = [
+            ['kode' => '330801', 'nama' => 'Salaman'],
+            ['kode' => '330802', 'nama' => 'Borobudur'],
+            ['kode' => '330803', 'nama' => 'Ngluwar'],
+            ['kode' => '330804', 'nama' => 'Salam'],
+            ['kode' => '330805', 'nama' => 'Srumbung'],
+            ['kode' => '330806', 'nama' => 'Dukun'],
+            ['kode' => '330807', 'nama' => 'Muntilan'],
+            ['kode' => '330808', 'nama' => 'Mungkid'],
+            ['kode' => '330809', 'nama' => 'Sawangan'],
+            ['kode' => '330810', 'nama' => 'Candimulyo'],
+            ['kode' => '330811', 'nama' => 'Mertoyudan'],
+            ['kode' => '330812', 'nama' => 'Tempuran'],
+            ['kode' => '330813', 'nama' => 'Kajoran'],
+            ['kode' => '330814', 'nama' => 'Kaliangkrik'],
+            ['kode' => '330815', 'nama' => 'Bandongan'],
+            ['kode' => '330816', 'nama' => 'Windusari'],
+            ['kode' => '330817', 'nama' => 'Secang'],
+            ['kode' => '330818', 'nama' => 'Tegalrejo'],
+            ['kode' => '330819', 'nama' => 'Pakis'],
+            ['kode' => '330820', 'nama' => 'Grabag'],
+            ['kode' => '330821', 'nama' => 'Ngablak'],
         ];
 
-        $provinsiMap = [];
-        foreach ($provinsis as $provinsi) {
-            $model = Provinsi::updateOrCreate(
-                ['kode' => $provinsi['kode']],
-                ['nama' => $provinsi['nama']],
-            );
-            $provinsiMap[$provinsi['kode']] = $model->id;
-        }
+        $kecamatanModels = [];
 
-        $kabupatens = [
-            // Sumatera Utara
-            ['provinsi_kode' => '12', 'kode' => '1271', 'nama' => 'Kota Medan', 'tipe' => 'kota'],
-            ['provinsi_kode' => '12', 'kode' => '1207', 'nama' => 'Kabupaten Deli Serdang', 'tipe' => 'kabupaten'],
-            ['provinsi_kode' => '12', 'kode' => '1275', 'nama' => 'Kota Binjai', 'tipe' => 'kota'],
-            // DKI Jakarta
-            ['provinsi_kode' => '31', 'kode' => '3171', 'nama' => 'Kota Jakarta Pusat', 'tipe' => 'kota'],
-            ['provinsi_kode' => '31', 'kode' => '3172', 'nama' => 'Kota Jakarta Utara', 'tipe' => 'kota'],
-            ['provinsi_kode' => '31', 'kode' => '3173', 'nama' => 'Kota Jakarta Barat', 'tipe' => 'kota'],
-            ['provinsi_kode' => '31', 'kode' => '3174', 'nama' => 'Kota Jakarta Selatan', 'tipe' => 'kota'],
-            ['provinsi_kode' => '31', 'kode' => '3175', 'nama' => 'Kota Jakarta Timur', 'tipe' => 'kota'],
-            ['provinsi_kode' => '31', 'kode' => '3101', 'nama' => 'Kabupaten Kepulauan Seribu', 'tipe' => 'kabupaten'],
-            // Jawa Barat
-            ['provinsi_kode' => '32', 'kode' => '3201', 'nama' => 'Kabupaten Bogor', 'tipe' => 'kabupaten'],
-            ['provinsi_kode' => '32', 'kode' => '3204', 'nama' => 'Kabupaten Bandung', 'tipe' => 'kabupaten'],
-            ['provinsi_kode' => '32', 'kode' => '3271', 'nama' => 'Kota Bogor', 'tipe' => 'kota'],
-            ['provinsi_kode' => '32', 'kode' => '3273', 'nama' => 'Kota Bandung', 'tipe' => 'kota'],
-            ['provinsi_kode' => '32', 'kode' => '3275', 'nama' => 'Kota Bekasi', 'tipe' => 'kota'],
-            ['provinsi_kode' => '32', 'kode' => '3276', 'nama' => 'Kota Depok', 'tipe' => 'kota'],
-            // Jawa Tengah
-            ['provinsi_kode' => '33', 'kode' => '3322', 'nama' => 'Kabupaten Semarang', 'tipe' => 'kabupaten'],
-            ['provinsi_kode' => '33', 'kode' => '3371', 'nama' => 'Kota Magelang', 'tipe' => 'kota'],
-            ['provinsi_kode' => '33', 'kode' => '3372', 'nama' => 'Kota Surakarta', 'tipe' => 'kota'],
-            ['provinsi_kode' => '33', 'kode' => '3374', 'nama' => 'Kota Semarang', 'tipe' => 'kota'],
-            // DI Yogyakarta
-            ['provinsi_kode' => '34', 'kode' => '3402', 'nama' => 'Kabupaten Bantul', 'tipe' => 'kabupaten'],
-            ['provinsi_kode' => '34', 'kode' => '3404', 'nama' => 'Kabupaten Sleman', 'tipe' => 'kabupaten'],
-            ['provinsi_kode' => '34', 'kode' => '3471', 'nama' => 'Kota Yogyakarta', 'tipe' => 'kota'],
-            // Jawa Timur
-            ['provinsi_kode' => '35', 'kode' => '3515', 'nama' => 'Kabupaten Sidoarjo', 'tipe' => 'kabupaten'],
-            ['provinsi_kode' => '35', 'kode' => '3573', 'nama' => 'Kota Malang', 'tipe' => 'kota'],
-            ['provinsi_kode' => '35', 'kode' => '3578', 'nama' => 'Kota Surabaya', 'tipe' => 'kota'],
-            // Banten
-            ['provinsi_kode' => '36', 'kode' => '3603', 'nama' => 'Kabupaten Tangerang', 'tipe' => 'kabupaten'],
-            ['provinsi_kode' => '36', 'kode' => '3671', 'nama' => 'Kota Tangerang', 'tipe' => 'kota'],
-            ['provinsi_kode' => '36', 'kode' => '3673', 'nama' => 'Kota Serang', 'tipe' => 'kota'],
-            ['provinsi_kode' => '36', 'kode' => '3674', 'nama' => 'Kota Tangerang Selatan', 'tipe' => 'kota'],
-            // Bali
-            ['provinsi_kode' => '51', 'kode' => '5103', 'nama' => 'Kabupaten Badung', 'tipe' => 'kabupaten'],
-            ['provinsi_kode' => '51', 'kode' => '5171', 'nama' => 'Kota Denpasar', 'tipe' => 'kota'],
-            // Kalimantan Timur
-            ['provinsi_kode' => '64', 'kode' => '6471', 'nama' => 'Kota Balikpapan', 'tipe' => 'kota'],
-            ['provinsi_kode' => '64', 'kode' => '6472', 'nama' => 'Kota Samarinda', 'tipe' => 'kota'],
-            // Sulawesi Selatan
-            ['provinsi_kode' => '73', 'kode' => '7306', 'nama' => 'Kabupaten Gowa', 'tipe' => 'kabupaten'],
-            ['provinsi_kode' => '73', 'kode' => '7371', 'nama' => 'Kota Makassar', 'tipe' => 'kota'],
-        ];
-
-        foreach ($kabupatens as $kabupaten) {
-            Kabupaten::updateOrCreate(
-                ['kode' => $kabupaten['kode']],
+        foreach ($kecamatans as $kecamatan) {
+            $namaUpper = Uppercase::text($kecamatan['nama']);
+            $kecamatanModels[$kecamatan['nama']] = Kecamatan::updateOrCreate(
+                ['kode' => $kecamatan['kode']],
                 [
-                    'provinsi_id' => $provinsiMap[$kabupaten['provinsi_kode']],
-                    'nama' => $kabupaten['nama'],
-                    'tipe' => $kabupaten['tipe'],
+                    'kabupaten_id' => $kabupaten->id,
+                    'nama' => $namaUpper,
                 ],
             );
         }
+
+        // 367 Desa + 5 Kelurahan = 372 wilayah desa/kelurahan resmi Kabupaten Magelang
+        $desaPerKecamatan = [
+            'Salaman' => [
+                'desa' => ['Banjarharjo', 'Jebengsari', 'Kaliabu', 'Kalirejo', 'Kalisalak', 'Kebonrejo', 'Krasak', 'Margoyoso', 'Menoreh', 'Ngadirejo', 'Ngampeldento', 'Ngargoretno', 'Paripurno', 'Purwosari', 'Salaman', 'Sawangargo', 'Sidomulyo', 'Sidosari', 'Sriwedari', 'Tanjunganom'],
+            ],
+            'Borobudur' => [
+                'desa' => ['Bigaran', 'Borobudur', 'Bumiharjo', 'Candirejo', 'Giripurno', 'Giritengah', 'Karanganyar', 'Karangrejo', 'Kebonsari', 'Kembanglimus', 'Kenalan', 'Majaksingi', 'Ngadiharjo', 'Ngargogondo', 'Sambeng', 'Tanjungsari', 'Tegalarum', 'Tuksongo', 'Wanurejo', 'Wringinputih'],
+            ],
+            'Ngluwar' => [
+                'desa' => ['Bligo', 'Blongkeng', 'Jamuskauman', 'Karangtalun', 'Ngluwar', 'Pakunden', 'Plosogede', 'Somokaton'],
+            ],
+            'Salam' => [
+                'desa' => ['Baturono', 'Gulon', 'Jumoyo', 'Kadiluwih', 'Mantingan', 'Salam', 'Seloboro', 'Sirahan', 'Somoketro', 'Sucen', 'Tersangede', 'Tirto'],
+            ],
+            'Srumbung' => [
+                'desa' => ['Banyuadem', 'Bringin', 'Jerukagung', 'Kaliurang', 'Kamongan', 'Kemiren', 'Kradenan', 'Mranggen', 'Ngablak', 'Ngargosoko', 'Nglumut', 'Pandanretno', 'Polengan', 'Pucanganom', 'Srumbung', 'Sudimoro', 'Tegalrandu'],
+            ],
+            'Dukun' => [
+                'desa' => ['Banyubiru', 'Banyudono', 'Dukun', 'Kalibening', 'Keningar', 'Ketunggeng', 'Krinjing', 'Mangunsoko', 'Ngadipuro', 'Ngargomulyo', 'Paten', 'Sengi', 'Sewukan', 'Sumber', 'Wates'],
+            ],
+            'Muntilan' => [
+                'kelurahan' => ['Muntilan'],
+                'desa' => ['Adikarto', 'Congkrang', 'Gondosuli', 'Gunungpring', 'Keji', 'Menayu', 'Ngawen', 'Pucungrejo', 'Sedayu', 'Sokorini', 'Sriwedari', 'Tamanagung', 'Tanjung'],
+            ],
+            'Mungkid' => [
+                'kelurahan' => ['Mendut', 'Sawitan'],
+                'desa' => ['Ambartawang', 'Blondo', 'Bojong', 'Bumirejo', 'Gondang', 'Mungkid', 'Ngrajek', 'Pabelan', 'Pagersari', 'Paremono', 'Progowati', 'Rambeanak', 'Senden', 'Treko'],
+            ],
+            'Sawangan' => [
+                'desa' => ['Banyuroto', 'Butuh', 'Gantang', 'Gondowangi', 'Jati', 'Kapuhan', 'Ketep', 'Krogowanan', 'Mangunsari', 'Podosoko', 'Sawangan', 'Soronalan', 'Tirtosari', 'Wonolelo', 'Wulunggunung'],
+            ],
+            'Candimulyo' => [
+                'desa' => ['Bateh', 'Candimulyo', 'Giyanti', 'Kebonrejo', 'Kembaran', 'Mejing', 'Podosoko', 'Purworejo', 'Sidomulyo', 'Sonorejo', 'Surodadi', 'Surojoyo', 'Tampirkulon', 'Tampirwetan', 'Tegalsari', 'Tembelang', 'Tempak', 'Tempursari', 'Trenten'],
+            ],
+            'Mertoyudan' => [
+                'kelurahan' => ['Sumberrejo'],
+                'desa' => ['Banjarnegoro', 'Banyurojo', 'Bondowoso', 'Bulurejo', 'Danurejo', 'Deyangan', 'Donorojo', 'Jogonegoro', 'Kalinegoro', 'Mertoyudan', 'Pasuruhan', 'Sukorejo'],
+            ],
+            'Tempuran' => [
+                'desa' => ['Bawang', 'Girirejo', 'Growong', 'Jogomulyo', 'Kalisari', 'Kemutuk', 'Prajeksari', 'Pringombo', 'Ringinanom', 'Sidoagung', 'Sumberarum', 'Tanggulrejo', 'Temanggal', 'Tempurejo', 'Tugurejo'],
+            ],
+            'Kajoran' => [
+                'desa' => ['Bambusari', 'Bangsri', 'Banjaragung', 'Banjaretno', 'Bumiayu', 'Kajoran', 'Krinjing', 'Krumpakan', 'Kwaderan', 'Lesanpuro', 'Madugondo', 'Madukoro', 'Mangunrejo', 'Ngargosari', 'Ngendrosari', 'Pandanretno', 'Pandansari', 'Pucungroto', 'Sambak', 'Sangen', 'Sidorejo', 'Sidowangi', 'Sukomakmur', 'Sukomulyo', 'Sukorejo', 'Sutopati', 'Wadas', 'Wonogiri', 'Wuwuharjo'],
+            ],
+            'Kaliangkrik' => [
+                'desa' => ['Adipuro', 'Balekerto', 'Balerejo', 'Banjarejo', 'Beseran', 'Bumirejo', 'Girirejo', 'Giriwarno', 'Kaliangkrik', 'Kebonlegi', 'Ketangi', 'Maduretno', 'Mangli', 'Munggangsari', 'Ngargosoko', 'Ngawonggo', 'Ngendrokilo', 'Pengarengan', 'Selomoyo', 'Temanggung'],
+            ],
+            'Bandongan' => [
+                'desa' => ['Bandongan', 'Banyuwangi', 'Gandusari', 'Kalegen', 'Kebonagung', 'Kedungsari', 'Ngepanrejo', 'Rejosari', 'Salamkanci', 'Sidorejo', 'Sukodadi', 'Sukosari', 'Tonoboyo', 'Trasan'],
+            ],
+            'Windusari' => [
+                'desa' => ['Balesari', 'Bandarsedayu', 'Banjarsari', 'Candisari', 'Dampit', 'Genito', 'Girimulyo', 'Gondangrejo', 'Gunungsari', 'Kalijoso', 'Kembangkuning', 'Kentengsari', 'Mangunsari', 'Ngemplak', 'Pasangsari', 'Semen', 'Tanjungsari', 'Umbulsari', 'Windusari', 'Wonoroto'],
+            ],
+            'Secang' => [
+                'kelurahan' => ['Secang'],
+                'desa' => ['Candiretno', 'Candisari', 'Donomulyo', 'Donorejo', 'Girikulon', 'Jambewangi', 'Kalijoso', 'Karangkajen', 'Krincing', 'Madusari', 'Madyocondro', 'Ngabean', 'Ngadirojo', 'Pancuranmas', 'Payaman', 'Pirikan', 'Pucang', 'Purwosari', 'Sidomulyo'],
+            ],
+            'Tegalrejo' => [
+                'desa' => ['Banyusari', 'Banyuurip', 'Dawung', 'Dlimas', 'Donorejo', 'Girirejo', 'Glagahombo', 'Japan', 'Kebonagung', 'Klopo', 'Mangunrejo', 'Ngadirejo', 'Ngasem', 'Purwodadi', 'Purwosari', 'Sidorejo', 'Soroyudan', 'Sukorejo', 'Tampingan', 'Tegalrejo', 'Wonokerto'],
+            ],
+            'Pakis' => [
+                'desa' => ['Banyusidi', 'Bawang', 'Daleman Kidul', 'Daseh', 'Gejagan', 'Gondangsari', 'Gumelem', 'Jambewangi', 'Kajangsoko', 'Kaponan', 'Kenalan', 'Ketundan', 'Kragilan', 'Losari', 'Muneng', 'Munengwarangan', 'Pakis', 'Petung', 'Pogalan', 'Rejosari'],
+            ],
+            'Grabag' => [
+                'desa' => ['Baleagung', 'Banaran', 'Banjarsari', 'Banyusari', 'Citrosono', 'Cokro', 'Giriwetan', 'Grabag', 'Kalikuto', 'Kalipucang', 'Kartoharjo', 'Ketawang', 'Klegen', 'Kleteran', 'Lebak', 'Losari', 'Ngasinan', 'Ngrancah', 'Pesidi', 'Pucungsari', 'Salam', 'Sambungrejo', 'Seworan', 'Sidogede', 'Sugihmas', 'Sumurarum', 'Tirto', 'Tlogorejo'],
+            ],
+            'Ngablak' => [
+                'desa' => ['Bandungrejo', 'Genikan', 'Girirejo', 'Jogonayan', 'Jogoyasan', 'Kanigoro', 'Keditan', 'Madyogondo', 'Magersari', 'Ngablak', 'Pagergunung', 'Pandean', 'Selomirah', 'Seloprojo', 'Sumberejo', 'Tejosari'],
+            ],
+        ];
+
+        $now = now();
+        $rows = [];
+
+        foreach ($desaPerKecamatan as $kecamatanNama => $groups) {
+            $kec = $kecamatanModels[$kecamatanNama];
+
+            foreach ($groups['kelurahan'] ?? [] as $index => $nama) {
+                $rows[] = [
+                    'kecamatan_id' => $kec->id,
+                    'kode' => sprintf('%s10%02d', $kec->kode, $index + 1),
+                    'nama' => Uppercase::text($nama),
+                    'tipe' => 'kelurahan',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            foreach ($groups['desa'] ?? [] as $index => $nama) {
+                $rows[] = [
+                    'kecamatan_id' => $kec->id,
+                    'kode' => sprintf('%s20%02d', $kec->kode, $index + 1),
+                    'nama' => Uppercase::text($nama),
+                    'tipe' => 'desa',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+        }
+
+        Desa::upsert($rows, ['kode'], ['kecamatan_id', 'nama', 'tipe', 'updated_at']);
+
+        $this->call(MasterJenisPerpustakaanSeeder::class);
     }
 }

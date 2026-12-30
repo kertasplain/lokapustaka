@@ -21,16 +21,24 @@ class RolePermissionSeeder extends Seeder
 
         $permissions = [
             'master.manage',
-            'admin-kabupaten.manage',
+            'admin-bidang.manage',
+            'roles.manage',
+            'users.manage',
+            'settings.manage',
             'perpustakaan.view-any',
             'perpustakaan.view-own',
             'perpustakaan.create',
             'perpustakaan.update-own',
+            'perpustakaan.update-any',
             'perpustakaan.delete',
             'perpustakaan.verify',
+            'perpustakaan.badge',
             'perpustakaan.override',
+            'kunjungan.manage-own',
+            'kunjungan.manage-any',
             'dashboard.view-global',
-            'dashboard.view-kabupaten',
+            'dashboard.view-bidang',
+            'event.manage',
             'laporan.export',
         ];
 
@@ -47,14 +55,23 @@ class RolePermissionSeeder extends Seeder
         ]);
         $superadminRole->syncPermissions($permissions);
 
-        $adminKabupatenRole = Role::firstOrCreate([
-            'name' => UserRole::AdminKabupaten->value,
+        $adminBidangRole = Role::firstOrCreate([
+            'name' => UserRole::AdminBidangPerpustakaan->value,
             'guard_name' => 'web',
         ]);
-        $adminKabupatenRole->syncPermissions([
+        $adminBidangRole->syncPermissions([
             'perpustakaan.view-any',
             'perpustakaan.verify',
-            'dashboard.view-kabupaten',
+            'perpustakaan.badge',
+            'dashboard.view-bidang',
+        ]);
+
+        $pustakawanRole = Role::firstOrCreate([
+            'name' => UserRole::Pustakawan->value,
+            'guard_name' => 'web',
+        ]);
+        $pustakawanRole->syncPermissions([
+            'event.manage',
         ]);
 
         $mitraRole = Role::firstOrCreate([
@@ -65,45 +82,57 @@ class RolePermissionSeeder extends Seeder
             'perpustakaan.view-own',
             'perpustakaan.create',
             'perpustakaan.update-own',
+            'kunjungan.manage-own',
         ]);
 
-        $defaultKabupatenId = Kabupaten::query()->where('kode', '3273')->value('id')
-            ?? Kabupaten::query()->value('id');
+        $magelangId = Kabupaten::query()->where('kode', '3308')->value('id');
 
         $superadmin = User::updateOrCreate(
             ['email' => 'superadmin@sitemo.test'],
             [
-                'name' => 'Superadmin Pusat',
+                'name' => 'Superadmin DISPUSPA Magelang',
                 'password' => 'password',
-                'email_verified_at' => now(),
                 'role' => UserRole::Superadmin,
-                'kabupaten_id' => null,
+                'kabupaten_id' => $magelangId,
             ],
         );
+        $superadmin->forceFill(['email_verified_at' => now()])->save();
         $superadmin->syncRoles([$superadminRole]);
 
-        $adminKabupaten = User::updateOrCreate(
-            ['email' => 'admin.kabupaten@sitemo.test'],
+        $adminBidang = User::updateOrCreate(
+            ['email' => 'bidang.perpustakaan@sitemo.test'],
             [
-                'name' => 'Admin Kota Bandung',
+                'name' => 'Admin Bidang Perpustakaan',
                 'password' => 'password',
-                'email_verified_at' => now(),
-                'role' => UserRole::AdminKabupaten,
-                'kabupaten_id' => $defaultKabupatenId,
+                'role' => UserRole::AdminBidangPerpustakaan,
+                'kabupaten_id' => $magelangId,
             ],
         );
-        $adminKabupaten->syncRoles([$adminKabupatenRole]);
+        $adminBidang->forceFill(['email_verified_at' => now()])->save();
+        $adminBidang->syncRoles([$adminBidangRole]);
+
+        $pustakawan = User::updateOrCreate(
+            ['email' => 'pustakawan@sitemo.test'],
+            [
+                'name' => 'Pustakawan DISPUSPA Magelang',
+                'password' => 'password',
+                'role' => UserRole::Pustakawan,
+                'kabupaten_id' => $magelangId,
+            ],
+        );
+        $pustakawan->forceFill(['email_verified_at' => now()])->save();
+        $pustakawan->syncRoles([$pustakawanRole]);
 
         $mitra = User::updateOrCreate(
             ['email' => 'mitra@sitemo.test'],
             [
-                'name' => 'Mitra Perpustakaan',
+                'name' => 'Mitra Perpustakaan Magelang',
                 'password' => 'password',
-                'email_verified_at' => now(),
                 'role' => UserRole::Mitra,
-                'kabupaten_id' => null,
+                'kabupaten_id' => $magelangId,
             ],
         );
+        $mitra->forceFill(['email_verified_at' => now()])->save();
         $mitra->syncRoles([$mitraRole]);
     }
 }

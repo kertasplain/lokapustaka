@@ -52,11 +52,19 @@ class UserFactory extends Factory
         ]);
     }
 
-    public function adminKabupaten(?Kabupaten $kabupaten = null): static
+    public function adminBidangPerpustakaan(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => UserRole::AdminKabupaten->value,
-            'kabupaten_id' => $kabupaten?->id ?? Kabupaten::factory(),
+            'role' => UserRole::AdminBidangPerpustakaan->value,
+            'kabupaten_id' => Kabupaten::query()->where('kode', '3308')->value('id'),
+        ]);
+    }
+
+    public function pustakawan(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Pustakawan->value,
+            'kabupaten_id' => Kabupaten::query()->where('kode', '3308')->value('id'),
         ]);
     }
 

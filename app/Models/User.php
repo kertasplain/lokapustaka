@@ -27,6 +27,10 @@ class User extends Authenticatable
     use Notifiable;
     use TwoFactorAuthenticatable;
 
+    public const DEFAULT_MITRA_PASSWORD = 'dispuspajaya';
+
+    protected string $guard_name = 'web';
+
     /**
      * The attributes that are mass assignable.
      *
@@ -91,18 +95,73 @@ class User extends Authenticatable
         return $this->hasMany(VerifikasiLog::class, 'verifikator_id');
     }
 
+    public function claimRequests(): HasMany
+    {
+        return $this->hasMany(PerpustakaanClaimRequest::class);
+    }
+
+    public function hasLinkedPerpustakaanClaim(): bool
+    {
+        return $this->claimRequests()
+            ->whereIn('status', [
+                PerpustakaanClaimRequest::STATUS_PENDING,
+                PerpustakaanClaimRequest::STATUS_APPROVED,
+            ])
+            ->exists();
+    }
+
+    public function canCreatePerpustakaan(): bool
+    {
+        if ($this->isSuperadmin()) {
+            return true;
+        }
+
+        if (! ($this->isMitra() || $this->can('perpustakaan.create'))) {
+            return false;
+        }
+
+        return ! $this->hasLinkedPerpustakaanClaim();
+    }
+
     public function isSuperadmin(): bool
     {
         return $this->role === UserRole::Superadmin || $this->hasRole(UserRole::Superadmin->value);
     }
 
-    public function isAdminKabupaten(): bool
+    public function isAdminBidangPerpustakaan(): bool
     {
-        return $this->role === UserRole::AdminKabupaten || $this->hasRole(UserRole::AdminKabupaten->value);
+        return $this->role === UserRole::AdminBidangPerpustakaan
+            || $this->hasRole(UserRole::AdminBidangPerpustakaan->value);
+    }
+
+    public function isPustakawan(): bool
+    {
+        return $this->role === UserRole::Pustakawan
+            || $this->hasRole(UserRole::Pustakawan->value);
+    }
+
+    public function canManageEvents(): bool
+    {
+        return $this->isSuperadmin()
+            || $this->isPustakawan()
+            || $this->can('event.manage');
     }
 
     public function isMitra(): bool
     {
         return $this->role === UserRole::Mitra || $this->hasRole(UserRole::Mitra->value);
+    }
+
+    public function primaryRoleName(): string
+    {
+        return (string) ($this->getRoleNames()->first() ?? $this->role?->value ?? UserRole::Mitra->value);
+    }
+
+    public function primaryRoleLabel(): string
+    {
+        $name = $this->primaryRoleName();
+
+        return UserRole::tryFrom($name)?->label()
+            ?? str($name)->replace(['_', '-'], ' ')->title()->toString();
     }
 }

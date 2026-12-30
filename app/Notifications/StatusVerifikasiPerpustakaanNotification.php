@@ -30,7 +30,7 @@ class StatusVerifikasiPerpustakaanNotification extends Notification implements S
     public function toMail(object $notifiable): MailMessage
     {
         $mail = (new MailMessage)
-            ->subject("Status Verifikasi Perpustakaan NPP: {$this->perpustakaan->nama}")
+            ->subject("Status Verifikasi Direktori Perpustakaan: {$this->perpustakaan->nama}")
             ->greeting('Halo, '.$notifiable->name)
             ->line("Pengajuan data perpustakaan **{$this->perpustakaan->nama}** (NPP: {$this->perpustakaan->npp}) telah diperbarui.")
             ->line("Status terbaru: **{$this->status->label()}**.");

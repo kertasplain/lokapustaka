@@ -1,5 +1,6 @@
 <script setup>
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref, watch } from 'vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticationCard from '@/Components/AuthenticationCard.vue';
 import AuthenticationCardLogo from '@/Components/AuthenticationCardLogo.vue';
 import Checkbox from '@/Components/Checkbox.vue';
@@ -13,11 +14,23 @@ defineProps({
     status: String,
 });
 
+const page = usePage();
+const showPassword = ref(false);
+
 const form = useForm({
-    email: '',
+    email: page.props.flash?.login_email ?? '',
     password: '',
     remember: false,
 });
+
+watch(
+    () => page.props.flash?.login_email,
+    (value) => {
+        if (value) {
+            form.email = value;
+        }
+    },
+);
 
 const submit = () => {
     form.transform(data => ({
@@ -30,29 +43,44 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Masuk" />
-
     <AuthenticationCard>
+        <Head title="Masuk" />
+
         <template #logo>
             <AuthenticationCardLogo />
         </template>
 
-        <div class="mb-5 text-center">
-            <h1 class="text-lg font-semibold text-gray-900 dark:text-gray-100">Masuk ke SITEMO NPP</h1>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Gunakan email &amp; kata sandi untuk Admin, atau akun Google untuk Mitra Perpustakaan.
+        <div class="mb-6 text-center">
+            <h1 class="text-xl font-extrabold text-[#082558] dark:text-white tracking-tight">Masuk ke Portal</h1>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <template v-if="$page.props.authFeatures?.google_enabled === true">
+                    Masuk menggunakan email &amp; kata sandi terdaftar, atau masuk cepat dengan akun Google untuk Mitra Perpustakaan.
+                </template>
+                <template v-else>
+                    Masuk menggunakan email &amp; kata sandi terdaftar.
+                </template>
             </p>
         </div>
 
-        <div v-if="status" class="mb-4 font-medium text-sm text-green-600 dark:text-green-400">
+        <div v-if="status" class="mb-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 font-medium text-xs text-emerald-700 dark:text-emerald-300">
             {{ status }}
         </div>
 
-        <div v-if="$page.props.flash?.error" class="mb-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 text-sm text-red-700 dark:text-red-300">
-            {{ $page.props.flash.error }}
+        <div v-if="$page.props.flash?.success" class="mb-4 flex items-start gap-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 font-medium text-xs text-emerald-700 dark:text-emerald-300">
+            <svg class="size-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.857-9.809a.75.75 0 0 0-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 1 0-1.06 1.061l2.5 2.5a.75.75 0 0 0 1.137-.089l4-5.5Z" clip-rule="evenodd" />
+            </svg>
+            <span>{{ $page.props.flash.success }}</span>
         </div>
 
-        <form @submit.prevent="submit">
+        <div v-if="$page.props.flash?.error" class="mb-4 flex items-start gap-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-3 font-medium text-xs text-rose-700 dark:text-rose-300" role="alert">
+            <svg class="size-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd" />
+            </svg>
+            <span>{{ $page.props.flash.error }}</span>
+        </div>
+
+        <form class="space-y-4" @submit.prevent="submit">
             <div>
                 <InputLabel for="email" value="Email" />
                 <TextInput
@@ -60,60 +88,82 @@ const submit = () => {
                     v-model="form.email"
                     type="email"
                     class="mt-1 block w-full"
+                    placeholder="nama@domain.go.id"
                     required
                     autofocus
                     autocomplete="username"
                 />
-                <InputError class="mt-2" :message="form.errors.email" />
+                <InputError class="mt-1.5" :message="form.errors.email" />
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="password" value="Kata Sandi" />
-                <TextInput
-                    id="password"
-                    v-model="form.password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    required
-                    autocomplete="current-password"
-                />
-                <InputError class="mt-2" :message="form.errors.password" />
+            <div>
+                <div class="flex items-center justify-between">
+                    <InputLabel for="password" value="Kata Sandi" />
+                    <Link
+                        v-if="canResetPassword"
+                        :href="route('password.request')"
+                        class="text-xs font-medium text-[#1352B8] dark:text-blue-400 hover:underline"
+                    >
+                        Lupa kata sandi?
+                    </Link>
+                </div>
+                <div class="relative mt-1">
+                    <TextInput
+                        id="password"
+                        v-model="form.password"
+                        :type="showPassword ? 'text' : 'password'"
+                        :uppercase="false"
+                        class="block w-full pr-10"
+                        required
+                        autocomplete="current-password"
+                    />
+                    <button
+                        type="button"
+                        class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 focus:outline-none"
+                        :aria-label="showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'"
+                        :title="showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'"
+                        @click="showPassword = !showPassword"
+                    >
+                        <svg v-if="showPassword" class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                        </svg>
+                        <svg v-else class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                        </svg>
+                    </button>
+                </div>
+                <InputError class="mt-1.5" :message="form.errors.password" />
             </div>
 
-            <div class="block mt-4">
-                <label class="flex items-center">
+            <div class="flex items-center">
+                <label class="flex items-center cursor-pointer">
                     <Checkbox v-model:checked="form.remember" name="remember" />
-                    <span class="ms-2 text-sm text-gray-600 dark:text-gray-400">Ingat saya</span>
+                    <span class="ms-2 text-xs text-slate-600 dark:text-slate-400">Ingat sesi saya</span>
                 </label>
             </div>
 
-            <div class="flex items-center justify-end mt-4">
-                <Link v-if="canResetPassword" :href="route('password.request')" class="underline text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800">
-                    Lupa kata sandi?
-                </Link>
-
-                <PrimaryButton class="ms-4" :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
-                    Masuk
-                </PrimaryButton>
-            </div>
+            <PrimaryButton class="w-full py-3 text-sm normal-case tracking-normal font-semibold" :class="{ 'opacity-50': form.processing }" :disabled="form.processing">
+                Masuk
+            </PrimaryButton>
         </form>
 
         <div class="mt-6">
-            <div class="relative">
-                <div class="absolute inset-0 flex items-center">
-                    <div class="w-full border-t border-gray-300 dark:border-gray-600" />
+            <template v-if="$page.props.authFeatures?.google_enabled === true">
+                <div class="relative">
+                    <div class="absolute inset-0 flex items-center">
+                        <div class="w-full border-t border-slate-200 dark:border-slate-700" />
+                    </div>
+                    <div class="relative flex justify-center text-xs">
+                        <span class="bg-white dark:bg-slate-900 px-3 text-slate-500 dark:text-slate-400">
+                            Atau untuk Mitra Perpustakaan
+                        </span>
+                    </div>
                 </div>
-                <div class="relative flex justify-center text-sm">
-                    <span class="bg-white dark:bg-gray-800 px-2 text-gray-500 dark:text-gray-400">
-                        Atau untuk Mitra Perpustakaan
-                    </span>
-                </div>
-            </div>
 
-            <div class="mt-4">
                 <a
                     :href="route('auth.google.redirect')"
-                    class="w-full inline-flex items-center justify-center gap-2 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition"
+                    class="mt-4 w-full inline-flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-100 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                 >
                     <svg class="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
                         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -123,7 +173,17 @@ const submit = () => {
                     </svg>
                     <span>Masuk dengan Google</span>
                 </a>
-            </div>
+                <p class="mt-2.5 text-center text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                    Khusus Mitra Perpustakaan. Akun Superadmin, Admin Bidang Perpustakaan, dan Pustakawan masuk menggunakan email &amp; kata sandi.
+                </p>
+            </template>
+
+            <p class="mt-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                Belum punya akun Mitra?
+                <a :href="route('register')" class="font-semibold text-[#1352B8] dark:text-blue-400 hover:underline">
+                    Daftar sekarang
+                </a>
+            </p>
         </div>
     </AuthenticationCard>
 </template>

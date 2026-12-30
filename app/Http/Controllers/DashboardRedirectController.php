@@ -15,8 +15,22 @@ class DashboardRedirectController extends Controller
             return redirect()->route('superadmin.dashboard');
         }
 
-        if ($user->isAdminKabupaten()) {
-            return redirect()->route('admin.dashboard');
+        if ($user->isPustakawan()) {
+            return redirect()->route('pustakawan.dashboard');
+        }
+
+        if ($user->isAdminBidangPerpustakaan()) {
+            return redirect()->route('bidang.dashboard');
+        }
+
+        if ($user->can('dashboard.view-bidang')
+            || $user->can('perpustakaan.verify')
+            || $user->can('perpustakaan.badge')) {
+            return redirect()->route('bidang.dashboard');
+        }
+
+        if ($user->can('event.manage')) {
+            return redirect()->route('pustakawan.dashboard');
         }
 
         return redirect()->route('mitra.dashboard');

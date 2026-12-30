@@ -2,17 +2,19 @@
 
 namespace App\Http\Controllers\Mitra;
 
-use App\Enums\JenisPerpustakaan;
 use App\Enums\StatusAkreditasi;
 use App\Enums\StatusVerifikasi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Mitra\StorePerpustakaanRequest;
 use App\Http\Requests\Mitra\UpdatePerpustakaanRequest;
+use App\Models\KunjunganBulanan;
 use App\Models\Perpustakaan;
 use App\Models\VerifikasiLog;
+use App\Services\MasterJenisCacheService;
 use App\Services\WilayahCacheService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -22,23 +24,35 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PerpustakaanController extends Controller
 {
-    public function __construct(private readonly WilayahCacheService $wilayahCache) {}
+    public function __construct(
+        private readonly WilayahCacheService $wilayahCache,
+        private readonly MasterJenisCacheService $jenisCache,
+    ) {}
 
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $tahun = (int) now()->year;
+        $bulan = (int) now()->month;
         $search = trim((string) $request->query('search', ''));
         $status = (string) $request->query('status', '');
 
         $query = Perpustakaan::query()
             ->forUser($user)
-            ->with(['provinsi:id,nama', 'kabupaten:id,nama'])
+            ->withExists([
+                'kunjunganBulanans as sudah_rekap_bulan_ini' => fn ($subQuery) => $subQuery
+                    ->where('tahun', $tahun)
+                    ->where('bulan', $bulan),
+            ])
             ->latest();
 
         if ($search !== '') {
-            $query->where(function ($subQuery) use ($search): void {
-                $subQuery->where('npp', 'like', "%{$search}%")
-                    ->orWhere('nama', 'like', "%{$search}%");
+            $searchLower = '%'.mb_strtolower($search, 'UTF-8').'%';
+            $query->where(function ($subQuery) use ($searchLower): void {
+                $subQuery->whereRaw('LOWER(npp) LIKE ?', [$searchLower])
+                    ->orWhereRaw('LOWER(nama) LIKE ?', [$searchLower])
+                    ->orWhereRaw('LOWER(desa) LIKE ?', [$searchLower])
+                    ->orWhereRaw('LOWER(kecamatan) LIKE ?', [$searchLower]);
             });
         }
 
@@ -46,6 +60,7 @@ class PerpustakaanController extends Controller
             $query->withStatus($status);
         }
 
+        $jenisLabels = $this->jenisCache->getLabelMap();
         $perpustakaans = $query
             ->paginate(10)
             ->withQueryString()
@@ -53,10 +68,16 @@ class PerpustakaanController extends Controller
                 'id' => $item->id,
                 'npp' => $item->npp,
                 'nama' => $item->nama,
-                'jenis_perpustakaan' => $item->jenis_perpustakaan?->value,
-                'jenis_label' => $item->jenis_perpustakaan?->label(),
-                'provinsi_nama' => $item->provinsi?->nama,
-                'kabupaten_nama' => $item->kabupaten?->nama,
+                'jenis_perpustakaan' => $item->jenisCode(),
+                'jenis_label' => $item->jenisLabel($jenisLabels),
+                'kecamatan' => $item->kecamatan,
+                'desa' => $item->desa,
+                'jumlah_anggota' => $item->jumlah_anggota,
+                'badge_tpbis' => (bool) $item->badge_tpbis,
+                'tahun_tpbis' => $item->tahun_tpbis,
+                'badge_akreditasi' => (bool) $item->badge_akreditasi,
+                'tahun_akreditasi' => $item->tahun_akreditasi,
+                'sudah_rekap_bulan_ini' => (bool) $item->sudah_rekap_bulan_ini,
                 'status' => $item->status?->value,
                 'status_label' => $item->status?->label(),
                 'can_edit' => Gate::forUser($user)->allows('update', $item),
@@ -70,6 +91,7 @@ class PerpustakaanController extends Controller
                 'status' => $status,
             ],
             'statusOptions' => $this->statusOptions(),
+            'periodeBulanIni' => KunjunganBulanan::namaBulan($bulan).' '.$tahun,
         ]);
     }
 
@@ -77,10 +99,13 @@ class PerpustakaanController extends Controller
     {
         Gate::authorize('create', Perpustakaan::class);
 
+        $magelang = $this->wilayahCache->getDefaultKabupaten();
+
         return Inertia::render('Mitra/Perpustakaan/Form', [
             'perpustakaan' => null,
-            'provinsis' => $this->wilayahCache->getProvinsis(),
-            'kabupatens' => $this->wilayahCache->getKabupatens(),
+            'kecamatans' => $this->wilayahCache->getKecamatans(),
+            'desasByKecamatan' => $this->wilayahCache->getDesasGroupedByKecamatan(),
+            'wilayah' => "{$magelang['nama']}, {$magelang['provinsi_nama']}",
             'jenisOptions' => $this->jenisOptions(),
             'akreditasiOptions' => $this->akreditasiOptions(),
         ]);
@@ -90,13 +115,17 @@ class PerpustakaanController extends Controller
     {
         $targetStatus = StatusVerifikasi::from($request->validated('submit_action'));
         $payload = $request->safe()->except(['dokumen_sk', 'submit_action']);
+        $payload['jumlah_anggota'] = (int) ($payload['jumlah_anggota'] ?? 0);
+        $magelang = $this->wilayahCache->getDefaultKabupaten();
 
-        $perpustakaan = DB::transaction(function () use ($request, $payload, $targetStatus): Perpustakaan {
+        $perpustakaan = DB::transaction(function () use ($request, $payload, $targetStatus, $magelang): Perpustakaan {
             if ($request->hasFile('dokumen_sk')) {
                 $payload['dokumen_sk_path'] = $request->file('dokumen_sk')->store('dokumen_sk', 'local');
             }
 
             $payload['user_id'] = $request->user()->id;
+            $payload['provinsi_id'] = $magelang['provinsi_id'];
+            $payload['kabupaten_id'] = $magelang['id'];
             $payload['status'] = $targetStatus;
 
             $created = Perpustakaan::create($payload);
@@ -114,6 +143,8 @@ class PerpustakaanController extends Controller
             return $created;
         });
 
+        $this->forgetStatsCache();
+
         $message = $targetStatus === StatusVerifikasi::Pending
             ? 'Data perpustakaan berhasil disimpan dan diajukan untuk verifikasi.'
             : 'Data perpustakaan berhasil disimpan sebagai draft.';
@@ -130,19 +161,31 @@ class PerpustakaanController extends Controller
             'provinsi:id,nama',
             'kabupaten:id,nama',
             'verifikator:id,name',
+            'badgeUpdater:id,name',
             'verifikasiLogs.verifikator:id,name',
+            'kunjunganBulanans.user:id,name',
         ]);
 
         $user = $request->user();
+        $tahunIni = (int) now()->year;
+        $bulanIni = (int) now()->month;
+        $rekapTahunIni = $perpustakaan->kunjunganBulanans->where('tahun', $tahunIni);
+        $sudahBulanIni = $perpustakaan->kunjunganBulanans
+            ->contains(fn (KunjunganBulanan $item): bool => $item->tahun === $tahunIni && $item->bulan === $bulanIni);
+
+        $jenisLabels = $this->jenisCache->getLabelMap();
 
         return Inertia::render('Mitra/Perpustakaan/Show', [
             'perpustakaan' => [
                 'id' => $perpustakaan->id,
                 'npp' => $perpustakaan->npp,
                 'nama' => $perpustakaan->nama,
-                'jenis_perpustakaan' => $perpustakaan->jenis_perpustakaan?->value,
-                'jenis_label' => $perpustakaan->jenis_perpustakaan?->label(),
+                'jenis_perpustakaan' => $perpustakaan->jenisCode(),
+                'jenis_label' => $perpustakaan->jenisLabel($jenisLabels),
                 'status_kelembagaan' => $perpustakaan->status_kelembagaan,
+                'nama_pengelola' => $perpustakaan->nama_pengelola,
+                'kontak_pengelola' => $perpustakaan->kontak_pengelola,
+                'email_pengelola' => $perpustakaan->email_pengelola,
                 'provinsi_nama' => $perpustakaan->provinsi?->nama,
                 'kabupaten_nama' => $perpustakaan->kabupaten?->nama,
                 'kecamatan' => $perpustakaan->kecamatan,
@@ -155,10 +198,18 @@ class PerpustakaanController extends Controller
                 'jumlah_judul_buku' => $perpustakaan->jumlah_judul_buku,
                 'jumlah_eksemplar_buku' => $perpustakaan->jumlah_eksemplar_buku,
                 'jumlah_koleksi_digital' => $perpustakaan->jumlah_koleksi_digital,
+                'jumlah_anggota' => $perpustakaan->jumlah_anggota,
                 'luas_gedung' => $perpustakaan->luas_gedung,
                 'jumlah_pengunjung_bulanan' => $perpustakaan->jumlah_pengunjung_bulanan,
                 'status_akreditasi' => $perpustakaan->status_akreditasi?->value,
                 'akreditasi_label' => $perpustakaan->status_akreditasi?->label(),
+                'badge_tpbis' => (bool) $perpustakaan->badge_tpbis,
+                'tahun_tpbis' => $perpustakaan->tahun_tpbis,
+                'badge_akreditasi' => (bool) $perpustakaan->badge_akreditasi,
+                'tahun_akreditasi' => $perpustakaan->tahun_akreditasi,
+                'badge_catatan' => $perpustakaan->badge_catatan,
+                'badge_updated_at' => $perpustakaan->badge_updated_at?->format('d M Y H:i'),
+                'badge_updater_nama' => $perpustakaan->badgeUpdater?->name,
                 'jam_operasional' => $perpustakaan->jam_operasional,
                 'status' => $perpustakaan->status?->value,
                 'status_label' => $perpustakaan->status?->label(),
@@ -171,6 +222,32 @@ class PerpustakaanController extends Controller
                     : null,
                 'can_edit' => Gate::forUser($user)->allows('update', $perpustakaan),
                 'can_delete' => Gate::forUser($user)->allows('delete', $perpustakaan),
+                'can_manage_kunjungan' => Gate::forUser($user)->allows('manageKunjungan', $perpustakaan),
+            ],
+            'kunjunganBulanans' => $perpustakaan->kunjunganBulanans
+                ->map(fn (KunjunganBulanan $item): array => [
+                    'id' => $item->id,
+                    'tahun' => $item->tahun,
+                    'bulan' => $item->bulan,
+                    'periode_label' => $item->periodeLabel(),
+                    'jumlah_kunjungan' => $item->jumlah_kunjungan,
+                    'jumlah_anggota_baru' => $item->jumlah_anggota_baru,
+                    'catatan' => $item->catatan,
+                    'pencatat_nama' => $item->user?->name ?? '-',
+                    'updated_at' => $item->updated_at?->format('d M Y H:i'),
+                ])
+                ->values()
+                ->all(),
+            'rekapSummary' => [
+                'tahun_ini' => $tahunIni,
+                'bulan_ini' => $bulanIni,
+                'periode_bulan_ini_label' => KunjunganBulanan::namaBulan($bulanIni).' '.$tahunIni,
+                'sudah_bulan_ini' => $sudahBulanIni,
+                'total_kunjungan_tahun_ini' => (int) $rekapTahunIni->sum('jumlah_kunjungan'),
+                'rata_rata_bulanan' => $rekapTahunIni->isNotEmpty()
+                    ? (int) round($rekapTahunIni->avg('jumlah_kunjungan'))
+                    : 0,
+                'bulan_options' => KunjunganBulanan::bulanOptions(),
             ],
             'logs' => $perpustakaan->verifikasiLogs->map(fn (VerifikasiLog $log): array => [
                 'id' => $log->id,
@@ -187,15 +264,18 @@ class PerpustakaanController extends Controller
     {
         Gate::authorize('update', $perpustakaan);
 
+        $magelang = $this->wilayahCache->getDefaultKabupaten();
+
         return Inertia::render('Mitra/Perpustakaan/Form', [
             'perpustakaan' => [
                 'id' => $perpustakaan->id,
                 'npp' => $perpustakaan->npp,
                 'nama' => $perpustakaan->nama,
-                'jenis_perpustakaan' => $perpustakaan->jenis_perpustakaan?->value,
+                'jenis_perpustakaan' => $perpustakaan->jenisCode(),
                 'status_kelembagaan' => $perpustakaan->status_kelembagaan ?? '',
-                'provinsi_id' => $perpustakaan->provinsi_id,
-                'kabupaten_id' => $perpustakaan->kabupaten_id,
+                'nama_pengelola' => $perpustakaan->nama_pengelola ?? '',
+                'kontak_pengelola' => $perpustakaan->kontak_pengelola ?? '',
+                'email_pengelola' => $perpustakaan->email_pengelola ?? '',
                 'alamat' => $perpustakaan->alamat,
                 'kecamatan' => $perpustakaan->kecamatan ?? '',
                 'desa' => $perpustakaan->desa ?? '',
@@ -206,6 +286,7 @@ class PerpustakaanController extends Controller
                 'jumlah_judul_buku' => $perpustakaan->jumlah_judul_buku,
                 'jumlah_eksemplar_buku' => $perpustakaan->jumlah_eksemplar_buku,
                 'jumlah_koleksi_digital' => $perpustakaan->jumlah_koleksi_digital,
+                'jumlah_anggota' => $perpustakaan->jumlah_anggota,
                 'luas_gedung' => $perpustakaan->luas_gedung ?? '',
                 'jumlah_pengunjung_bulanan' => $perpustakaan->jumlah_pengunjung_bulanan,
                 'status_akreditasi' => $perpustakaan->status_akreditasi?->value,
@@ -217,8 +298,9 @@ class PerpustakaanController extends Controller
                     ? route('mitra.perpustakaan.dokumen', $perpustakaan)
                     : null,
             ],
-            'provinsis' => $this->wilayahCache->getProvinsis(),
-            'kabupatens' => $this->wilayahCache->getKabupatens(),
+            'kecamatans' => $this->wilayahCache->getKecamatans(),
+            'desasByKecamatan' => $this->wilayahCache->getDesasGroupedByKecamatan(),
+            'wilayah' => "{$magelang['nama']}, {$magelang['provinsi_nama']}",
             'jenisOptions' => $this->jenisOptions(),
             'akreditasiOptions' => $this->akreditasiOptions(),
         ]);
@@ -226,10 +308,19 @@ class PerpustakaanController extends Controller
 
     public function update(UpdatePerpustakaanRequest $request, Perpustakaan $perpustakaan): RedirectResponse
     {
-        $targetStatus = StatusVerifikasi::from($request->validated('submit_action'));
+        $wasVerified = $perpustakaan->status === StatusVerifikasi::Verified;
+        $targetStatus = $wasVerified
+            ? StatusVerifikasi::Verified
+            : StatusVerifikasi::from($request->validated('submit_action'));
         $payload = $request->safe()->except(['dokumen_sk', 'submit_action']);
+        $payload['jumlah_anggota'] = (int) ($payload['jumlah_anggota'] ?? 0);
+        $magelang = $this->wilayahCache->getDefaultKabupaten();
 
-        DB::transaction(function () use ($request, $perpustakaan, $payload, $targetStatus): void {
+        if ($wasVerified) {
+            unset($payload['npp']);
+        }
+
+        DB::transaction(function () use ($request, $perpustakaan, $payload, $targetStatus, $magelang, $wasVerified): void {
             $previousStatus = $perpustakaan->status;
 
             if ($request->hasFile('dokumen_sk')) {
@@ -240,15 +331,17 @@ class PerpustakaanController extends Controller
                 $payload['dokumen_sk_path'] = $request->file('dokumen_sk')->store('dokumen_sk', 'local');
             }
 
+            $payload['provinsi_id'] = $magelang['provinsi_id'];
+            $payload['kabupaten_id'] = $magelang['id'];
             $payload['status'] = $targetStatus;
 
-            if ($targetStatus === StatusVerifikasi::Pending) {
+            if (! $wasVerified && $targetStatus === StatusVerifikasi::Pending) {
                 $payload['catatan_verifikasi'] = null;
             }
 
             $perpustakaan->update($payload);
 
-            if ($targetStatus === StatusVerifikasi::Pending) {
+            if (! $wasVerified && $targetStatus === StatusVerifikasi::Pending) {
                 VerifikasiLog::create([
                     'perpustakaan_id' => $perpustakaan->id,
                     'verifikator_id' => $request->user()->id,
@@ -261,9 +354,15 @@ class PerpustakaanController extends Controller
             }
         });
 
-        $message = $targetStatus === StatusVerifikasi::Pending
-            ? 'Perubahan data berhasil disimpan dan diajukan untuk verifikasi.'
-            : 'Perubahan draft perpustakaan berhasil disimpan.';
+        $this->forgetStatsCache();
+
+        if ($wasVerified) {
+            $message = 'Pembaruan data perpustakaan berhasil disimpan.';
+        } elseif ($targetStatus === StatusVerifikasi::Pending) {
+            $message = 'Perubahan data berhasil disimpan dan diajukan untuk verifikasi.';
+        } else {
+            $message = 'Perubahan draft perpustakaan berhasil disimpan.';
+        }
 
         return redirect()->route('mitra.perpustakaan.show', $perpustakaan)
             ->with('success', $message);
@@ -274,6 +373,7 @@ class PerpustakaanController extends Controller
         Gate::authorize('delete', $perpustakaan);
 
         $perpustakaan->delete();
+        $this->forgetStatsCache();
 
         return redirect()->route('mitra.perpustakaan.index')
             ->with('success', 'Draft perpustakaan berhasil dihapus.');
@@ -290,15 +390,19 @@ class PerpustakaanController extends Controller
         return Storage::disk('local')->response($perpustakaan->dokumen_sk_path);
     }
 
+    private function forgetStatsCache(): void
+    {
+        Cache::forget('stats:global');
+        Cache::forget('stats:public');
+        Cache::forget('stats:bidang');
+    }
+
     /**
      * @return list<array{value: string, label: string}>
      */
     private function jenisOptions(): array
     {
-        return array_map(
-            fn (JenisPerpustakaan $case): array => ['value' => $case->value, 'label' => $case->label()],
-            JenisPerpustakaan::cases(),
-        );
+        return $this->jenisCache->getActiveOptions();
     }
 
     /**
@@ -306,10 +410,7 @@ class PerpustakaanController extends Controller
      */
     private function akreditasiOptions(): array
     {
-        return array_map(
-            fn (StatusAkreditasi $case): array => ['value' => $case->value, 'label' => $case->label()],
-            StatusAkreditasi::cases(),
-        );
+        return StatusAkreditasi::accreditedOptions();
     }
 
     /**

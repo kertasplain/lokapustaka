@@ -20,6 +20,36 @@ enum StatusAkreditasi: string
     }
 
     /**
+     * @return list<self>
+     */
+    public static function accreditedCases(): array
+    {
+        return [self::A, self::B, self::C];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function accreditedValues(): array
+    {
+        return [self::A->value, self::B->value, self::C->value];
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    public static function accreditedOptions(): array
+    {
+        return array_map(
+            fn (self $status): array => [
+                'value' => $status->value,
+                'label' => $status->label(),
+            ],
+            self::accreditedCases(),
+        );
+    }
+
+    /**
      * @return list<string>
      */
     public static function values(): array

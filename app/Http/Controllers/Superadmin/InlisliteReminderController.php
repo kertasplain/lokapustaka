@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Http\Controllers\Superadmin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Superadmin\UpdateInlisliteSettingsRequest;
+use App\Models\InlisliteReminderLog;
+use App\Services\GowaNotificationService;
+use App\Services\GowaSettingService;
+use App\Services\InlisliteLibrarySyncService;
+use App\Services\InlisliteReminderService;
+use App\Services\InlisliteSettingService;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class InlisliteReminderController extends Controller
+{
+    public function __construct(
+        private readonly InlisliteSettingService $settings,
+        private readonly InlisliteReminderService $service,
+        private readonly InlisliteLibrarySyncService $syncService,
+        private readonly GowaSettingService $gowaSettings,
+        private readonly GowaNotificationService $gowaNotifier,
+    ) {}
+
+    public function edit(): Response
+    {
+        $config = $this->settings->config();
+        $gowa = $this->gowaSettings->config();
+
+        $logs = InlisliteReminderLog::query()
+            ->with('triggeredBy:id,name')
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (InlisliteReminderLog $log): array => [
+                'id' => $log->id,
+                'due_date' => $log->due_date?->format('Y-m-d'),
+                'member_no' => $log->member_no,
+                'member_name' => $log->member_name,
+                'phone' => $log->phone,
+                'books_count' => $log->books_count,
+                'books_summary' => $log->books_summary,
+                'status' => $log->status,
+                'error_message' => $log->error_message,
+                'sent_at' => $log->sent_at?->format('d M Y H:i'),
+                'created_at' => $log->created_at?->format('d M Y H:i'),
+                'triggered_by_name' => $log->triggeredBy?->name ?? 'Jadwal Otomatis',
+            ])
+            ->values()
+            ->all();
+
+        $resolvedTarget = $this->syncService->resolveTargetPerpustakaan();
+        $adminBidangRecipientsCount = count($this->gowaNotifier->parseRecipients($gowa['admin_bidang_phones']));
+
+        return Inertia::render('Superadmin/Inlislite/Index', [
+            'inlislite' => $this->settings->forFrontend(),
+            'gowaReady' => $gowa['base_url'] !== '',
+            'gowaPhone' => $gowa['account_phone'],
+            'adminBidangRecipientsCount' => $adminBidangRecipientsCount,
+            'defaultDueDate' => now('Asia/Jakarta')->addDays($config['days_before'])->format('Y-m-d'),
+            'targetPerpustakaan' => $resolvedTarget ? [
+                'id' => $resolvedTarget->id,
+                'npp' => $resolvedTarget->npp,
+                'nama' => $resolvedTarget->nama,
+            ] : null,
+            'logs' => $logs,
+        ]);
+    }
+
+    public function update(UpdateInlisliteSettingsRequest $request): RedirectResponse
+    {
+        $this->settings->update($request->validated());
+
+        return redirect()->route('superadmin.inlislite.edit')
+            ->with('success', 'Pengaturan reminder INLISLite v3.3 berhasil disimpan.');
+    }
+
+    public function testConnection(): JsonResponse
+    {
+        return response()->json($this->service->testConnection());
+    }
+
+    public function preview(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'due_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $targetDate = ! empty($validated['due_date'])
+            ? Carbon::createFromFormat('Y-m-d', $validated['due_date'], 'Asia/Jakarta')
+            : null;
+
+        return response()->json($this->service->fetchDueLoans($targetDate));
+    }
+
+    public function send(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'due_date' => ['nullable', 'date_format:Y-m-d'],
+            'force' => ['nullable', 'boolean'],
+        ]);
+
+        $targetDate = ! empty($validated['due_date'])
+            ? Carbon::createFromFormat('Y-m-d', $validated['due_date'], 'Asia/Jakarta')
+            : null;
+
+        $result = $this->service->sendDueReminders(
+            $request->user(),
+            $targetDate,
+            (bool) ($validated['force'] ?? false),
+        );
+
+        return redirect()->route('superadmin.inlislite.edit')
+            ->with($result['ok'] ? 'success' : 'error', $result['message']);
+    }
+
+    public function syncData(Request $request): RedirectResponse
+    {
+        $result = $this->syncService->syncLibraryData($request->user());
+
+        return redirect()->route('superadmin.inlislite.edit')
+            ->with($result['ok'] ? 'success' : 'error', $result['message']);
+    }
+
+    public function sendDailyReport(): RedirectResponse
+    {
+        $result = $this->syncService->sendDailyReportToAdminBidang(null, true);
+
+        return redirect()->route('superadmin.inlislite.edit')
+            ->with($result['ok'] ? 'success' : 'error', $result['message']);
+    }
+}

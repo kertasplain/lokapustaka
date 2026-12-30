@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Casts\JenisPerpustakaanCast;
 use App\Enums\JenisPerpustakaan;
 use App\Enums\StatusAkreditasi;
 use App\Enums\StatusVerifikasi;
+use App\Services\MasterJenisCacheService;
 use Database\Factories\PerpustakaanFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,9 +33,15 @@ class Perpustakaan extends Model
         'nama',
         'jenis_perpustakaan',
         'status_kelembagaan',
+        'tahun_berdiri',
+        'nama_pengelola',
+        'kontak_pengelola',
+        'email_pengelola',
+        'website',
         'alamat',
         'kecamatan',
         'desa',
+        'kode_pos',
         'latitude',
         'longitude',
         'jumlah_pustakawan',
@@ -41,12 +49,22 @@ class Perpustakaan extends Model
         'jumlah_judul_buku',
         'jumlah_eksemplar_buku',
         'jumlah_koleksi_digital',
+        'jumlah_anggota',
         'luas_gedung',
         'jumlah_pengunjung_bulanan',
         'status_akreditasi',
+        'badge_tpbis',
+        'tahun_tpbis',
+        'badge_akreditasi',
+        'tahun_akreditasi',
+        'badge_catatan',
+        'badge_updated_at',
+        'badge_updated_by',
         'jam_operasional',
         'dokumen_sk_path',
         'status',
+        'sumber_data',
+        'perpusnas_synced_at',
         'catatan_verifikasi',
         'verified_at',
         'verified_by',
@@ -58,12 +76,20 @@ class Perpustakaan extends Model
     protected function casts(): array
     {
         return [
-            'jenis_perpustakaan' => JenisPerpustakaan::class,
+            'jenis_perpustakaan' => JenisPerpustakaanCast::class,
             'status_akreditasi' => StatusAkreditasi::class,
             'status' => StatusVerifikasi::class,
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
             'luas_gedung' => 'decimal:2',
+            'tahun_berdiri' => 'integer',
+            'jumlah_anggota' => 'integer',
+            'badge_tpbis' => 'boolean',
+            'tahun_tpbis' => 'integer',
+            'badge_akreditasi' => 'boolean',
+            'tahun_akreditasi' => 'integer',
+            'badge_updated_at' => 'datetime',
+            'perpusnas_synced_at' => 'datetime',
             'verified_at' => 'datetime',
         ];
     }
@@ -88,9 +114,60 @@ class Perpustakaan extends Model
         return $this->belongsTo(User::class, 'verified_by');
     }
 
+    public function badgeUpdater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'badge_updated_by');
+    }
+
+    public function kunjunganBulanans(): HasMany
+    {
+        return $this->hasMany(KunjunganBulanan::class)
+            ->orderByDesc('tahun')
+            ->orderByDesc('bulan');
+    }
+
     public function verifikasiLogs(): HasMany
     {
         return $this->hasMany(VerifikasiLog::class)->latest();
+    }
+
+    public function jenisCode(): string
+    {
+        return $this->jenis_perpustakaan instanceof JenisPerpustakaan
+            ? $this->jenis_perpustakaan->value
+            : (string) ($this->jenis_perpustakaan ?? '');
+    }
+
+    /**
+     * @param  array<string, string>|null  $labelMap
+     */
+    public function jenisLabel(?array $labelMap = null): string
+    {
+        $code = $this->jenisCode();
+
+        if ($code === '') {
+            return '-';
+        }
+
+        $map = $labelMap ?? app(MasterJenisCacheService::class)->getLabelMap();
+
+        if (array_key_exists($code, $map)) {
+            return $map[$code];
+        }
+
+        return JenisPerpustakaan::tryFrom($code)?->label()
+            ?? str($code)->replace(['_', '-'], ' ')->title()->toString();
+    }
+
+    public function syncJumlahPengunjungTerbaru(): void
+    {
+        $terbaru = $this->kunjunganBulanans()->first();
+
+        if ($terbaru !== null) {
+            $this->forceFill([
+                'jumlah_pengunjung_bulanan' => $terbaru->jumlah_kunjungan,
+            ])->save();
+        }
     }
 
     public function scopeForKabupaten(Builder $query, int $kabupatenId): Builder
@@ -100,16 +177,8 @@ class Perpustakaan extends Model
 
     public function scopeForUser(Builder $query, User $user): Builder
     {
-        if ($user->isSuperadmin()) {
+        if ($user->isSuperadmin() || $user->isAdminBidangPerpustakaan() || $user->can('perpustakaan.view-any')) {
             return $query;
-        }
-
-        if ($user->isAdminKabupaten()) {
-            if ($user->kabupaten_id === null) {
-                return $query->whereRaw('1 = 0');
-            }
-
-            return $query->where('kabupaten_id', $user->kabupaten_id);
         }
 
         return $query->where('user_id', $user->id);

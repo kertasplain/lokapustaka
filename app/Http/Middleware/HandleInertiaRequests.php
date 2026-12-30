@@ -2,8 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\GoogleAuthSettingService;
+use App\Services\SiteSettingCacheService;
+use Closure;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -15,6 +19,18 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $response = parent::handle($request, $next);
+
+        if ($request->routeIs('login', 'register', 'password.*', 'two-factor.*')) {
+            $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+            $response->headers->set('Pragma', 'no-cache');
+        }
+
+        return $response;
+    }
 
     /**
      * Determines the current asset version.
@@ -42,12 +58,25 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'login_email' => fn () => $request->session()->get('login_email'),
             ],
             'authRole' => fn () => $user ? [
-                'role' => $user->role?->value,
-                'label' => $user->role?->label(),
+                'role' => $user->primaryRoleName(),
+                'label' => $user->primaryRoleLabel(),
+                'is_superadmin' => $user->isSuperadmin(),
+                'is_admin_bidang' => $user->isAdminBidangPerpustakaan(),
+                'is_pustakawan' => $user->isPustakawan(),
+                'can_manage_events' => $user->canManageEvents(),
+                'is_mitra' => $user->isMitra(),
+                'can_create_perpustakaan' => $user->canCreatePerpustakaan(),
+                'has_linked_claim' => ! $user->isSuperadmin() && $user->hasLinkedPerpustakaanClaim(),
+                'permissions' => $user->getAllPermissions()->pluck('name')->values()->all(),
                 'kabupaten_id' => $user->kabupaten_id,
             ] : null,
+            'siteSettings' => fn (): array => app(SiteSettingCacheService::class)->all(),
+            'authFeatures' => fn (): array => [
+                'google_enabled' => app(GoogleAuthSettingService::class)->isReady(),
+            ],
         ];
     }
 }

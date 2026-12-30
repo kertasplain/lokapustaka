@@ -8,6 +8,10 @@ const props = defineProps({
     perpustakaans: Object,
     filters: Object,
     statusOptions: Array,
+    periodeBulanIni: {
+        type: String,
+        default: '',
+    },
 });
 
 const search = ref(props.filters?.search ?? '');
@@ -56,13 +60,14 @@ const statusBadgeClass = (value) => {
 </script>
 
 <template>
-    <AppLayout title="Data Perpustakaan NPP">
+    <AppLayout title="Direktori Perpustakaan">
         <template #header>
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-                    Data Perpustakaan NPP
+                    Direktori Perpustakaan
                 </h2>
                 <Link
+                    v-if="$page.props.authRole?.can_create_perpustakaan !== false"
                     :href="route('mitra.perpustakaan.create')"
                     class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 transition"
                 >
@@ -87,7 +92,7 @@ const statusBadgeClass = (value) => {
                         <TextInput
                             v-model="search"
                             type="text"
-                            placeholder="Cari berdasarkan NPP atau nama perpustakaan..."
+                            placeholder="Cari NPP, nama, atau desa/kelurahan..."
                             class="w-full sm:flex-1"
                         />
                         <select
@@ -120,20 +125,38 @@ const statusBadgeClass = (value) => {
                 <!-- Table -->
                 <div class="bg-white dark:bg-gray-800 shadow sm:rounded-lg overflow-hidden">
                     <div v-if="perpustakaans.data.length === 0" class="p-10 text-center">
-                        <h3 class="text-base font-medium text-gray-900 dark:text-gray-100">
-                            Belum ada data perpustakaan
-                        </h3>
-                        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                            Mulai lengkapi profil perpustakaan berbasis NPP Anda untuk diajukan verifikasi ke Admin Kabupaten/Kota.
-                        </p>
-                        <div class="mt-5">
-                            <Link
-                                :href="route('mitra.perpustakaan.create')"
-                                class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 transition"
-                            >
-                                Tambah Perpustakaan Pertama
-                            </Link>
-                        </div>
+                        <template v-if="$page.props.authRole?.can_create_perpustakaan !== false">
+                            <h3 class="text-base font-medium text-gray-900 dark:text-gray-100">
+                                Belum ada data perpustakaan
+                            </h3>
+                            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                                Mulai lengkapi profil perpustakaan berbasis NPP Anda di Kabupaten Magelang.
+                            </p>
+                            <div class="mt-5">
+                                <Link
+                                    :href="route('mitra.perpustakaan.create')"
+                                    class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 transition"
+                                >
+                                    Tambah Perpustakaan Pertama
+                                </Link>
+                            </div>
+                        </template>
+                        <template v-else>
+                            <h3 class="text-base font-medium text-gray-900 dark:text-gray-100">
+                                Menunggu persetujuan penghubungan perpustakaan
+                            </h3>
+                            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                                Permohonan Anda untuk menghubungkan akun ke perpustakaan yang sudah ada sedang ditinjau oleh Admin Bidang Perpustakaan atau Superadmin.
+                            </p>
+                            <div class="mt-5">
+                                <Link
+                                    :href="route('mitra.dashboard')"
+                                    class="inline-flex items-center rounded-md bg-[#1352B8] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#0B3B8C] transition"
+                                >
+                                    Kembali ke Dashboard
+                                </Link>
+                            </div>
+                        </template>
                     </div>
 
                     <div v-else class="overflow-x-auto">
@@ -141,9 +164,9 @@ const statusBadgeClass = (value) => {
                             <thead class="bg-gray-50 dark:bg-gray-900/50">
                                 <tr>
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">NPP</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Nama Perpustakaan</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Jenis</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Wilayah</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Nama, TPBIS &amp; Akreditasi</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Anggota</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Rekap ({{ periodeBulanIni || 'Bulan Ini' }})</th>
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
                                     <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Aksi</th>
                                 </tr>
@@ -151,11 +174,26 @@ const statusBadgeClass = (value) => {
                             <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                                 <tr v-for="item in perpustakaans.data" :key="item.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/30">
                                     <td class="px-4 py-3 whitespace-nowrap text-sm font-mono text-gray-900 dark:text-gray-100">{{ item.npp }}</td>
-                                    <td class="px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">{{ item.nama }}</td>
-                                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">{{ item.jenis_label }}</td>
-                                    <td class="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
-                                        {{ item.kabupaten_nama }}<br>
-                                        <span class="text-xs text-gray-400">{{ item.provinsi_nama }}</span>
+                                    <td class="px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">
+                                        <div>{{ item.nama }}</div>
+                                        <div class="mt-1 flex flex-wrap gap-1.5 text-[11px] font-normal text-gray-500">
+                                            <span>{{ item.jenis_label }} &bull; {{ item.kecamatan || '-' }}</span>
+                                            <span v-if="item.badge_tpbis" class="inline-flex rounded-full bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 px-2 py-0.5 font-semibold">
+                                                SUDAH TPBIS<template v-if="item.tahun_tpbis"> ({{ item.tahun_tpbis }})</template>
+                                            </span>
+                                            <span v-if="item.badge_akreditasi" class="inline-flex rounded-full bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300 px-2 py-0.5 font-semibold">
+                                                SUDAH AKREDITASI<template v-if="item.tahun_akreditasi"> ({{ item.tahun_akreditasi }})</template>
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">{{ item.jumlah_anggota ?? 0 }}</td>
+                                    <td class="px-4 py-3 whitespace-nowrap text-xs">
+                                        <span v-if="item.sudah_rekap_bulan_ini" class="inline-flex rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 px-2.5 py-0.5 font-medium">
+                                            Sudah Diisi
+                                        </span>
+                                        <span v-else class="inline-flex rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2.5 py-0.5 font-medium">
+                                            Belum Rekap
+                                        </span>
                                     </td>
                                     <td class="px-4 py-3 whitespace-nowrap">
                                         <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium" :class="statusBadgeClass(item.status)">
@@ -164,7 +202,7 @@ const statusBadgeClass = (value) => {
                                     </td>
                                     <td class="px-4 py-3 whitespace-nowrap text-right text-sm space-x-3">
                                         <Link :href="route('mitra.perpustakaan.show', item.id)" class="text-indigo-600 dark:text-indigo-400 hover:underline">
-                                            Detail
+                                            Detail / Rekap
                                         </Link>
                                         <Link v-if="item.can_edit" :href="route('mitra.perpustakaan.edit', item.id)" class="text-amber-600 dark:text-amber-400 hover:underline">
                                             Edit

@@ -11,6 +11,6 @@ test('profile information can be updated', function () {
     ]);
 
     expect($user->fresh())
-        ->name->toEqual('Test Name')
+        ->name->toEqual('TEST NAME')
         ->email->toEqual('test@example.com');
 });

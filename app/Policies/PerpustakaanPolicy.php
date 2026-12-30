@@ -15,12 +15,8 @@ class PerpustakaanPolicy
 
     public function view(User $user, Perpustakaan $perpustakaan): bool
     {
-        if ($user->isSuperadmin()) {
+        if ($user->isSuperadmin() || $user->isAdminBidangPerpustakaan() || $user->can('perpustakaan.view-any')) {
             return true;
-        }
-
-        if ($user->isAdminKabupaten()) {
-            return $user->kabupaten_id !== null && $perpustakaan->kabupaten_id === $user->kabupaten_id;
         }
 
         return $perpustakaan->user_id === $user->id;
@@ -28,18 +24,22 @@ class PerpustakaanPolicy
 
     public function create(User $user): bool
     {
-        return $user->isMitra() || $user->isSuperadmin();
+        return $user->canCreatePerpustakaan();
     }
 
     public function update(User $user, Perpustakaan $perpustakaan): bool
     {
-        if ($user->isSuperadmin()) {
+        if ($user->isSuperadmin() || $user->can('perpustakaan.update-any')) {
             return true;
         }
 
         if ($user->isMitra()) {
             return $perpustakaan->user_id === $user->id
-                && in_array($perpustakaan->status, [StatusVerifikasi::Draft, StatusVerifikasi::Revision], true);
+                && in_array($perpustakaan->status, [
+                    StatusVerifikasi::Draft,
+                    StatusVerifikasi::Revision,
+                    StatusVerifikasi::Verified,
+                ], true);
         }
 
         return false;
@@ -47,7 +47,7 @@ class PerpustakaanPolicy
 
     public function delete(User $user, Perpustakaan $perpustakaan): bool
     {
-        if ($user->isSuperadmin()) {
+        if ($user->isSuperadmin() || $user->can('perpustakaan.delete')) {
             return true;
         }
 
@@ -61,14 +61,18 @@ class PerpustakaanPolicy
 
     public function verify(User $user, Perpustakaan $perpustakaan): bool
     {
-        if ($user->isSuperadmin()) {
-            return true;
-        }
+        return $user->isSuperadmin() || $user->isAdminBidangPerpustakaan() || $user->can('perpustakaan.verify');
+    }
 
-        if ($user->isAdminKabupaten()) {
-            return $user->kabupaten_id !== null && $perpustakaan->kabupaten_id === $user->kabupaten_id;
-        }
+    public function manageBadges(User $user, Perpustakaan $perpustakaan): bool
+    {
+        return $user->isSuperadmin() || $user->isAdminBidangPerpustakaan() || $user->can('perpustakaan.badge');
+    }
 
-        return false;
+    public function manageKunjungan(User $user, Perpustakaan $perpustakaan): bool
+    {
+        return $user->isSuperadmin()
+            || $user->can('kunjungan.manage-any')
+            || ($user->isMitra() && $perpustakaan->user_id === $user->id);
     }
 }

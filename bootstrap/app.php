@@ -1,7 +1,9 @@
 <?php
 
-use App\Http\Middleware\EnsureKabupatenScope;
+use App\Http\Middleware\EnsureNotSuperadmin;
+use App\Http\Middleware\EnsureSuperadminForApi;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RestrictApiTokensToSuperadmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -23,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             HandleInertiaRequests::class,
+            RestrictApiTokensToSuperadmin::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
@@ -30,7 +33,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
-            'kabupaten.scope' => EnsureKabupatenScope::class,
+            'not_superadmin' => EnsureNotSuperadmin::class,
+            'superadmin.api' => EnsureSuperadminForApi::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
