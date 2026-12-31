@@ -82,7 +82,7 @@ class InlisliteLibrarySyncService
         $monthStart = $now->copy()->startOfMonth()->format('Y-m-d');
         $yearStart = $now->copy()->startOfYear()->format('Y-m-d');
         $monthsCount = max(1, min(24, (int) $config['sync_months']));
-        $historyStart = $now->copy()->subMonths($monthsCount - 1)->startOfMonth()->format('Y-m-d');
+        $historyStart = $now->copy()->startOfMonth()->subMonthsNoOverflow($monthsCount - 1)->format('Y-m-d');
 
         $metricsSql = implode(' UNION ALL ', [
             "SELECT 'judul_buku', COUNT(*) FROM catalogs",

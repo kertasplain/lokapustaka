@@ -296,7 +296,7 @@ class PerpustakaanSeeder extends Seeder
             );
 
             if ($status === StatusVerifikasi::Verified) {
-                $prevMonth = now()->subMonth();
+                $prevMonth = now()->subMonthNoOverflow();
                 KunjunganBulanan::updateOrCreate(
                     [
                         'perpustakaan_id' => $perpustakaan->id,

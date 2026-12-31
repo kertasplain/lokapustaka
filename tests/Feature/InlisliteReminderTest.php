@@ -412,7 +412,7 @@ test('superadmin can sync library metrics and monthly visits from inlislite v3.3
     ]);
 
     $now = now('Asia/Jakarta');
-    $prevMonth = $now->copy()->subMonth();
+    $prevMonth = $now->copy()->subMonthNoOverflow();
 
     $metricsTsv = implode("\n", [
         "judul_buku\t25123",
