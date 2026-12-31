@@ -203,25 +203,25 @@ const goToDirectory = () => {
 
         <!-- Overlapping KPI Strip -->
         <section class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12 z-10">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-lg p-5">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-lg p-4 sm:p-5">
                     <div class="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400">Total Perpustakaan</div>
-                    <div class="mt-2 text-3xl font-extrabold text-[#082558] dark:text-white">{{ formatNumber(publicStats.total_perpustakaan) }}</div>
+                    <div class="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-[#082558] dark:text-white">{{ formatNumber(publicStats.total_perpustakaan) }}</div>
                     <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">Di {{ publicStats.kecamatan || 21 }} kecamatan</div>
                 </div>
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-lg p-5">
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-lg p-4 sm:p-5">
                     <div class="text-xs font-semibold tracking-wide text-emerald-600 dark:text-emerald-400">Terverifikasi NPP</div>
-                    <div class="mt-2 text-3xl font-extrabold text-emerald-700 dark:text-emerald-300">{{ formatNumber(publicStats.terverifikasi) }}</div>
+                    <div class="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">{{ formatNumber(publicStats.terverifikasi) }}</div>
                     <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">Tampil di direktori publik</div>
                 </div>
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-lg p-5">
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-lg p-4 sm:p-5">
                     <div class="text-xs font-semibold tracking-wide text-[#1352B8] dark:text-blue-400">Total Koleksi</div>
-                    <div class="mt-2 text-3xl font-extrabold text-[#1352B8] dark:text-blue-300">{{ formatNumber(publicStats.total_koleksi) }}</div>
+                    <div class="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-[#1352B8] dark:text-blue-300">{{ formatNumber(publicStats.total_koleksi) }}</div>
                     <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">Eksemplar buku terdata</div>
                 </div>
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-lg p-5">
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-lg p-4 sm:p-5">
                     <div class="text-xs font-semibold tracking-wide text-amber-600 dark:text-amber-400">Total Anggota</div>
-                    <div class="mt-2 text-3xl font-extrabold text-amber-700 dark:text-amber-300">{{ formatNumber(publicStats.total_anggota) }}</div>
+                    <div class="mt-2 text-2xl sm:text-3xl font-extrabold tabular-nums text-amber-700 dark:text-amber-300">{{ formatNumber(publicStats.total_anggota) }}</div>
                     <div class="mt-1 text-xs text-slate-500 dark:text-slate-400">Anggota perpustakaan aktif</div>
                 </div>
             </div>
@@ -247,7 +247,7 @@ const goToDirectory = () => {
                             {{ $page.props.siteSettings?.public_feature_statistik_desc ?? `Lihat grafik & tabel sebaran lengkap per jenis perpustakaan, peringkat akreditasi, status TPBIS, SDM, dan seluruh ${publicStats.kecamatan || 21} kecamatan.` }}
                         </p>
                     </div>
-                    <div class="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
                         <span class="text-slate-500 dark:text-slate-400">
                             TPBIS: <strong class="text-teal-700 dark:text-teal-400">{{ formatNumber(publicStats.badge_tpbis) }}</strong> &middot;
                             Akreditasi: <strong class="text-sky-700 dark:text-sky-400">{{ formatNumber(publicStats.badge_akreditasi) }}</strong>
@@ -275,7 +275,7 @@ const goToDirectory = () => {
                             {{ $page.props.siteSettings?.public_feature_npp_desc ?? 'Telusuri direktori perpustakaan terverifikasi dengan pencarian kata kunci, filter kecamatan, jenis, status TPBIS, peringkat akreditasi, dan profil lengkap.' }}
                         </p>
                     </div>
-                    <div class="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
                         <span class="text-slate-500 dark:text-slate-400">
                             Terverifikasi: <strong class="text-emerald-700 dark:text-emerald-400">{{ formatNumber(publicStats.terverifikasi) }}</strong> unit
                         </span>
