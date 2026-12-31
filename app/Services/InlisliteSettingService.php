@@ -76,24 +76,32 @@ TEXT;
     ];
 
     /**
-     * @var list<string>
-     */
-    private const ENCRYPTED_KEYS = [
-        'inlislite_ssh_password',
-        'inlislite_ssh_private_key',
-        'inlislite_ssh_passphrase',
-    ];
-
-    /**
      * @var array<string, array{env: string, config: string}>
      */
-    private const DB_ENV_KEYS = [
+    private const ENV_CONNECTION_KEYS = [
+        'inlislite_ssh_host' => ['env' => 'INLISLITE_SSH_HOST', 'config' => 'ssh_host'],
+        'inlislite_ssh_port' => ['env' => 'INLISLITE_SSH_PORT', 'config' => 'ssh_port'],
+        'inlislite_ssh_username' => ['env' => 'INLISLITE_SSH_USERNAME', 'config' => 'ssh_username'],
+        'inlislite_ssh_auth_type' => ['env' => 'INLISLITE_SSH_AUTH_TYPE', 'config' => 'ssh_auth_type'],
+        'inlislite_ssh_password' => ['env' => 'INLISLITE_SSH_PASSWORD', 'config' => 'ssh_password'],
+        'inlislite_ssh_private_key' => ['env' => 'INLISLITE_SSH_PRIVATE_KEY', 'config' => 'ssh_private_key'],
+        'inlislite_ssh_passphrase' => ['env' => 'INLISLITE_SSH_PASSPHRASE', 'config' => 'ssh_passphrase'],
         'inlislite_db_host' => ['env' => 'INLISLITE_DB_HOST', 'config' => 'db_host'],
         'inlislite_db_port' => ['env' => 'INLISLITE_DB_PORT', 'config' => 'db_port'],
         'inlislite_db_database' => ['env' => 'INLISLITE_DB_DATABASE', 'config' => 'db_database'],
         'inlislite_db_username' => ['env' => 'INLISLITE_DB_USERNAME', 'config' => 'db_username'],
         'inlislite_db_password' => ['env' => 'INLISLITE_DB_PASSWORD', 'config' => 'db_password'],
         'inlislite_mysql_binary' => ['env' => 'INLISLITE_MYSQL_BINARY', 'config' => 'mysql_binary'],
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    private const SECRET_CLEAR_MAP = [
+        'inlislite_ssh_password' => 'clear_ssh_password',
+        'inlislite_ssh_private_key' => 'clear_ssh_private_key',
+        'inlislite_ssh_passphrase' => 'clear_ssh_passphrase',
+        'inlislite_db_password' => 'clear_db_password',
     ];
 
     /**
@@ -169,22 +177,32 @@ TEXT;
         $daysBefore = (int) ($raw['inlislite_days_before'] ?? 1);
         $daysBefore = max(1, min(7, $daysBefore));
 
-        $sshPort = (int) ($raw['inlislite_ssh_port'] ?? 22);
-        $sshPort = max(1, min(65535, $sshPort));
-
-        $authType = ($raw['inlislite_ssh_auth_type'] ?? 'password') === 'key' ? 'key' : 'password';
         $envSshHost = trim($this->envFile->get('INLISLITE_SSH_HOST', (string) config('services.inlislite.ssh_host', '')));
+        $envSshPort = trim($this->envFile->get('INLISLITE_SSH_PORT', (string) config('services.inlislite.ssh_port', '')));
+        $envSshUsername = trim($this->envFile->get('INLISLITE_SSH_USERNAME', (string) config('services.inlislite.ssh_username', '')));
+        $envSshAuthType = trim($this->envFile->get('INLISLITE_SSH_AUTH_TYPE', (string) config('services.inlislite.ssh_auth_type', '')));
+        $envSshPassword = $this->envFile->get('INLISLITE_SSH_PASSWORD', (string) config('services.inlislite.ssh_password', ''));
+        $envSshPrivateKey = $this->envFile->get('INLISLITE_SSH_PRIVATE_KEY', (string) config('services.inlislite.ssh_private_key', ''));
+        $envSshPassphrase = $this->envFile->get('INLISLITE_SSH_PASSPHRASE', (string) config('services.inlislite.ssh_passphrase', ''));
+
         $rawDbSshHost = (string) ($raw['inlislite_ssh_host'] ?? '');
         $dbSshHost = '';
         if ($rawDbSshHost !== '') {
             $decryptedHost = $this->decryptValue($rawDbSshHost);
             $dbSshHost = trim($decryptedHost !== '' ? $decryptedHost : $rawDbSshHost);
         }
+
+        $sshPort = (int) ($envSshPort !== '' ? $envSshPort : ($raw['inlislite_ssh_port'] ?? 22));
+        $sshPort = max(1, min(65535, $sshPort));
+
+        $rawAuthType = $envSshAuthType !== '' ? $envSshAuthType : (string) ($raw['inlislite_ssh_auth_type'] ?? 'password');
+        $authType = strtolower($rawAuthType) === 'key' ? 'key' : 'password';
+
         $sshHost = $envSshHost !== '' ? $envSshHost : $dbSshHost;
-        $sshUsername = trim((string) ($raw['inlislite_ssh_username'] ?? ''));
-        $sshPassword = $this->decryptValue((string) ($raw['inlislite_ssh_password'] ?? ''));
-        $sshPrivateKey = $this->decryptValue((string) ($raw['inlislite_ssh_private_key'] ?? ''));
-        $sshPassphrase = $this->decryptValue((string) ($raw['inlislite_ssh_passphrase'] ?? ''));
+        $sshUsername = $envSshUsername !== '' ? $envSshUsername : trim((string) ($raw['inlislite_ssh_username'] ?? ''));
+        $sshPassword = $envSshPassword !== '' ? $envSshPassword : $this->decryptValue((string) ($raw['inlislite_ssh_password'] ?? ''));
+        $sshPrivateKey = $envSshPrivateKey !== '' ? $envSshPrivateKey : $this->decryptValue((string) ($raw['inlislite_ssh_private_key'] ?? ''));
+        $sshPassphrase = $envSshPassphrase !== '' ? $envSshPassphrase : $this->decryptValue((string) ($raw['inlislite_ssh_passphrase'] ?? ''));
 
         $envDbHost = trim($this->envFile->get('INLISLITE_DB_HOST', (string) config('services.inlislite.db_host', '')));
         $envDbPort = trim($this->envFile->get('INLISLITE_DB_PORT', (string) config('services.inlislite.db_port', '')));
@@ -277,6 +295,16 @@ TEXT;
     {
         $config = $this->config();
         $envSshHost = trim($this->envFile->get('INLISLITE_SSH_HOST', (string) config('services.inlislite.ssh_host', '')));
+        $envSshUsername = trim($this->envFile->get('INLISLITE_SSH_USERNAME', (string) config('services.inlislite.ssh_username', '')));
+        $envSshPassword = $this->envFile->get('INLISLITE_SSH_PASSWORD', (string) config('services.inlislite.ssh_password', ''));
+        $envSshPrivateKey = $this->envFile->get('INLISLITE_SSH_PRIVATE_KEY', (string) config('services.inlislite.ssh_private_key', ''));
+        $hasSshAuth = $config['ssh_auth_type'] === 'key'
+            ? $config['ssh_private_key'] !== ''
+            : $config['ssh_password'] !== '';
+        $hasSshAuthInEnv = $config['ssh_auth_type'] === 'key'
+            ? $envSshPrivateKey !== ''
+            : $envSshPassword !== '';
+        $sshConfigInEnv = $envSshHost !== '' && $envSshUsername !== '' && $hasSshAuthInEnv;
         $dbConfigInEnv = trim($this->envFile->get('INLISLITE_DB_HOST', (string) config('services.inlislite.db_host', ''))) !== ''
             && trim($this->envFile->get('INLISLITE_DB_DATABASE', (string) config('services.inlislite.db_database', ''))) !== ''
             && trim($this->envFile->get('INLISLITE_DB_USERNAME', (string) config('services.inlislite.db_username', ''))) !== '';
@@ -285,14 +313,6 @@ TEXT;
             'inlislite_enabled' => $config['enabled'],
             'inlislite_send_time' => $config['send_time'],
             'inlislite_days_before' => $config['days_before'],
-            'inlislite_ssh_port' => $config['ssh_port'],
-            'inlislite_ssh_username' => $config['ssh_username'],
-            'inlislite_ssh_auth_type' => $config['ssh_auth_type'],
-            'inlislite_db_host' => $config['db_host'],
-            'inlislite_db_port' => $config['db_port'],
-            'inlislite_db_database' => $config['db_database'],
-            'inlislite_db_username' => $config['db_username'],
-            'inlislite_mysql_binary' => $config['mysql_binary'],
             'inlislite_message_template' => $config['message_template'],
             'inlislite_sync_enabled' => $config['sync_enabled'],
             'inlislite_target_perpustakaan_id' => $config['target_perpustakaan_id'],
@@ -301,6 +321,13 @@ TEXT;
             'last_sync_summary' => $config['last_sync_summary'],
             'has_ssh_host' => $config['ssh_host'] !== '',
             'ssh_host_in_env' => $envSshHost !== '',
+            'has_ssh_username' => $config['ssh_username'] !== '',
+            'ssh_auth_type_label' => $config['ssh_auth_type'] === 'key' ? 'Private Key SSH' : 'Password SSH',
+            'has_ssh_auth' => $hasSshAuth,
+            'ssh_config_in_env' => $sshConfigInEnv,
+            'has_db_host' => $config['db_host'] !== '',
+            'has_db_database' => $config['db_database'] !== '',
+            'has_db_username' => $config['db_username'] !== '',
             'db_config_in_env' => $dbConfigInEnv,
             'has_ssh_password' => $config['ssh_password'] !== '',
             'has_ssh_private_key' => $config['ssh_private_key'] !== '',
@@ -324,70 +351,66 @@ TEXT;
     {
         $enabled = filter_var($data['inlislite_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $daysBefore = max(1, min(7, (int) ($data['inlislite_days_before'] ?? 1)));
-        $sshPort = max(1, min(65535, (int) ($data['inlislite_ssh_port'] ?? 22)));
-        $dbPort = max(1, min(65535, (int) ($data['inlislite_db_port'] ?? 3306)));
-        $authType = ($data['inlislite_ssh_auth_type'] ?? 'password') === 'key' ? 'key' : 'password';
 
         $values = [
             'inlislite_enabled' => $enabled ? '1' : '0',
             'inlislite_send_time' => trim((string) ($data['inlislite_send_time'] ?? '07:30')) ?: '07:30',
             'inlislite_days_before' => (string) $daysBefore,
-            'inlislite_ssh_port' => (string) $sshPort,
-            'inlislite_ssh_username' => trim((string) ($data['inlislite_ssh_username'] ?? '')),
-            'inlislite_ssh_auth_type' => $authType,
             'inlislite_message_template' => trim((string) ($data['inlislite_message_template'] ?? '')) ?: self::DEFAULT_TEMPLATE,
         ];
 
-        $normalizedDbValues = [
-            'inlislite_db_host' => trim((string) ($data['inlislite_db_host'] ?? '127.0.0.1')) ?: '127.0.0.1',
-            'inlislite_db_port' => (string) $dbPort,
-            'inlislite_db_database' => trim((string) ($data['inlislite_db_database'] ?? 'inlislite_v3')),
-            'inlislite_db_username' => trim((string) ($data['inlislite_db_username'] ?? 'root')),
-            'inlislite_mysql_binary' => trim((string) ($data['inlislite_mysql_binary'] ?? 'mysql')) ?: 'mysql',
-        ];
+        // Seluruh kredensial & konfigurasi SSH/DB INLISLite disimpan di .env, bukan di tabel site_settings.
+        foreach (self::ENV_CONNECTION_KEYS as $settingKey => $meta) {
+            if (array_key_exists($settingKey, self::SECRET_CLEAR_MAP)) {
+                $clearFlag = filter_var($data[self::SECRET_CLEAR_MAP[$settingKey]] ?? false, FILTER_VALIDATE_BOOLEAN);
+                $newValue = (string) ($data[$settingKey] ?? '');
 
-        foreach ($normalizedDbValues as $settingKey => $val) {
-            $meta = self::DB_ENV_KEYS[$settingKey];
+                if ($clearFlag) {
+                    $this->envFile->set($meta['env'], '');
+                    config()->set('services.inlislite.'.$meta['config'], '');
+                    $values[$settingKey] = '';
+                } elseif ($newValue !== '') {
+                    if ($this->envFile->set($meta['env'], $newValue)) {
+                        config()->set('services.inlislite.'.$meta['config'], $newValue);
+                        $values[$settingKey] = '';
+                    } else {
+                        $values[$settingKey] = Crypt::encryptString($newValue);
+                    }
+                } elseif ($this->envFile->get($meta['env'], '') !== '') {
+                    $values[$settingKey] = '';
+                }
+
+                continue;
+            }
+
             if (array_key_exists($settingKey, $data)) {
+                $val = match ($settingKey) {
+                    'inlislite_ssh_port' => (string) max(1, min(65535, (int) ($data[$settingKey] ?? 22))),
+                    'inlislite_db_port' => (string) max(1, min(65535, (int) ($data[$settingKey] ?? 3306))),
+                    'inlislite_ssh_auth_type' => strtolower((string) ($data[$settingKey] ?? 'password')) === 'key' ? 'key' : 'password',
+                    'inlislite_db_host' => trim((string) ($data[$settingKey] ?? '127.0.0.1')) ?: '127.0.0.1',
+                    'inlislite_mysql_binary' => trim((string) ($data[$settingKey] ?? 'mysql')) ?: 'mysql',
+                    default => trim((string) ($data[$settingKey] ?? '')),
+                };
+
+                if ($settingKey === 'inlislite_ssh_host' && $val === '') {
+                    if ($this->envFile->get($meta['env'], '') !== '') {
+                        $values[$settingKey] = '';
+                    }
+
+                    continue;
+                }
+
                 if ($this->envFile->set($meta['env'], $val)) {
                     config()->set('services.inlislite.'.$meta['config'], $val);
                     $values[$settingKey] = '';
                 } else {
-                    $values[$settingKey] = $val;
+                    $values[$settingKey] = $settingKey === 'inlislite_ssh_host'
+                        ? Crypt::encryptString($val)
+                        : $val;
                 }
             } elseif ($this->envFile->get($meta['env'], '') !== '') {
                 $values[$settingKey] = '';
-            }
-        }
-
-        $clearDbPassword = filter_var($data['clear_db_password'] ?? false, FILTER_VALIDATE_BOOLEAN);
-        $newDbPassword = (string) ($data['inlislite_db_password'] ?? '');
-        if ($clearDbPassword) {
-            $this->envFile->set('INLISLITE_DB_PASSWORD', '');
-            config()->set('services.inlislite.db_password', '');
-            $values['inlislite_db_password'] = '';
-        } elseif ($newDbPassword !== '') {
-            if ($this->envFile->set('INLISLITE_DB_PASSWORD', $newDbPassword)) {
-                config()->set('services.inlislite.db_password', $newDbPassword);
-                $values['inlislite_db_password'] = '';
-            } else {
-                $values['inlislite_db_password'] = Crypt::encryptString($newDbPassword);
-            }
-        } elseif ($this->envFile->get('INLISLITE_DB_PASSWORD', '') !== '') {
-            $values['inlislite_db_password'] = '';
-        }
-
-        $existingEnvHost = trim($this->envFile->get('INLISLITE_SSH_HOST', ''));
-        $newSshHost = trim((string) ($data['inlislite_ssh_host'] ?? ''));
-
-        if ($existingEnvHost !== '') {
-            $values['inlislite_ssh_host'] = '';
-        } elseif ($newSshHost !== '') {
-            if ($this->envFile->set('INLISLITE_SSH_HOST', $newSshHost)) {
-                config()->set('services.inlislite.ssh_host', $newSshHost);
-                $values['inlislite_ssh_host'] = '';
-            } else {
-                $values['inlislite_ssh_host'] = Crypt::encryptString($newSshHost);
             }
         }
 
@@ -415,23 +438,6 @@ TEXT;
 
         if (array_key_exists('inlislite_daily_report_template', $data)) {
             $values['inlislite_daily_report_template'] = trim((string) ($data['inlislite_daily_report_template'] ?? '')) ?: self::DEFAULT_DAILY_REPORT_TEMPLATE;
-        }
-
-        $clearMap = [
-            'inlislite_ssh_password' => 'clear_ssh_password',
-            'inlislite_ssh_private_key' => 'clear_ssh_private_key',
-            'inlislite_ssh_passphrase' => 'clear_ssh_passphrase',
-        ];
-
-        foreach (self::ENCRYPTED_KEYS as $key) {
-            $clearFlag = filter_var($data[$clearMap[$key]] ?? false, FILTER_VALIDATE_BOOLEAN);
-            $newValue = (string) ($data[$key] ?? '');
-
-            if ($clearFlag) {
-                $values[$key] = '';
-            } elseif ($newValue !== '') {
-                $values[$key] = Crypt::encryptString($newValue);
-            }
         }
 
         foreach ($values as $key => $value) {

@@ -16,6 +16,19 @@ const props = defineProps({
     },
 });
 
+const activeTab = ref('koneksi');
+
+const tabs = [
+    { id: 'koneksi', label: 'Koneksi & Akun WA' },
+    { id: 'penerima', label: 'Penerima & Template' },
+    { id: 'uji', label: 'Uji Coba Kirim' },
+];
+
+const tabButtonClass = (id) =>
+    activeTab.value === id
+        ? 'bg-[#082558] text-white dark:bg-blue-600 shadow-sm'
+        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+
 const placeholders = [
     { key: '{nama_pemohon}', desc: 'Nama lengkap pendaftar' },
     { key: '{email_pemohon}', desc: 'Email pemohon' },
@@ -132,6 +145,17 @@ const submitSettings = () => {
                 fetchAccountStatus(true);
             }
         },
+        onError: (errors) => {
+            const keys = Object.keys(errors);
+            if (keys.length === 0) {
+                return;
+            }
+            if (keys.some((k) => k === 'gowa_admin_bidang_phones' || k === 'gowa_message_template')) {
+                activeTab.value = 'penerima';
+            } else {
+                activeTab.value = 'koneksi';
+            }
+        },
     });
 };
 
@@ -151,7 +175,7 @@ const submitTest = () => {
                         Notifikasi WhatsApp (GOWA)
                     </h2>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Kirim notifikasi otomatis kepada Admin Bidang Perpustakaan saat pendaftar baru mengajukan penghubungan akun ke perpustakaan.
+                        Pengaturan koneksi server WhatsApp, daftar penerima Admin Bidang, template pesan, dan uji coba pengiriman.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -197,13 +221,32 @@ const submitTest = () => {
                     {{ statusNotice.message }}
                 </div>
 
-                <form class="space-y-6" @submit.prevent="submitSettings">
-                    <!-- STACK 1: Koneksi Server GOWA -->
-                    <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- Tab Bar -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-1.5 overflow-x-auto">
+                    <nav class="flex items-center gap-1 min-w-max" aria-label="Tab Notifikasi WhatsApp">
+                        <button
+                            v-for="tab in tabs"
+                            :key="tab.id"
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition"
+                            :class="tabButtonClass(tab.id)"
+                            @click="activeTab = tab.id"
+                        >
+                            <span>{{ tab.label }}</span>
+                        </button>
+                    </nav>
+                </div>
+
+                <form v-show="activeTab === 'koneksi' || activeTab === 'penerima'" class="space-y-6" @submit.prevent="submitSettings">
+                    <!-- TAB 1: Koneksi Server GOWA -->
+                    <section
+                        v-show="activeTab === 'koneksi'"
+                        class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                    >
                         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
                             <div>
                                 <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                                    1. Koneksi Server GOWA
+                                    Koneksi Server GOWA
                                 </h3>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">
                                     Endpoint REST API Go-WhatsApp-Web-MultiDevice (<code class="text-[11px]">POST /send/message</code>).
@@ -215,168 +258,210 @@ const submitTest = () => {
                         </div>
 
                         <div class="p-6 space-y-5">
-                            <label class="flex items-start gap-3 rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/50 dark:bg-blue-950/30 p-4 cursor-pointer">
-                                <input
-                                    id="gowa_enabled"
-                                    v-model="form.gowa_enabled"
-                                    type="checkbox"
-                                    class="mt-0.5 rounded border-slate-300 text-[#1352B8] focus:ring-[#1352B8]"
-                                >
-                                <div class="text-xs">
-                                    <div class="font-bold text-[#082558] dark:text-blue-100">Aktifkan Notifikasi WhatsApp Otomatis (GOWA)</div>
-                                    <div class="text-slate-600 dark:text-slate-400 mt-0.5">
-                                        Bila aktif, sistem akan mengirim pesan WhatsApp ke daftar Admin Bidang setiap kali ada permohonan penghubungan perpustakaan baru (registrasi manual, Google, maupun dari dashboard Mitra).
-                                    </div>
+                            <!-- Toggle Aktifkan Notifikasi -->
+                            <div class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 px-4 py-3.5">
+                                <div class="min-w-0">
+                                    <label for="gowa_enabled" class="text-sm font-bold text-[#082558] dark:text-white cursor-pointer">
+                                        Aktifkan Notifikasi WhatsApp Otomatis
+                                    </label>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                        Kirim pesan otomatis ke Admin Bidang untuk pengajuan akun, reminder H-1, laporan harian, dan kalender event.
+                                    </p>
                                 </div>
-                            </label>
+                                <button
+                                    id="gowa_enabled"
+                                    type="button"
+                                    role="switch"
+                                    :aria-checked="form.gowa_enabled"
+                                    class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#1352B8] focus:ring-offset-2 dark:focus:ring-offset-slate-900"
+                                    :class="form.gowa_enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'"
+                                    @click="form.gowa_enabled = !form.gowa_enabled"
+                                >
+                                    <span
+                                        aria-hidden="true"
+                                        class="pointer-events-none inline-block size-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                                        :class="form.gowa_enabled ? 'translate-x-5' : 'translate-x-0'"
+                                    />
+                                </button>
+                            </div>
                             <InputError :message="form.errors.gowa_enabled" />
 
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div class="md:col-span-2">
-                                    <!-- Tampilan Nomor WhatsApp Terhubung (menggantikan Base URL) -->
-                                    <div
-                                        v-if="liveAccount.connected && !editingServerUrl"
-                                        class="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-4 space-y-3"
-                                    >
-                                        <div class="flex flex-wrap items-start justify-between gap-3">
-                                            <div class="space-y-1">
-                                                <div class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
-                                                    <span class="size-1.5 rounded-full bg-emerald-500" />
-                                                    Nomor WhatsApp Terhubung
-                                                </div>
-                                                <div class="font-mono text-base font-extrabold text-emerald-800 dark:text-emerald-300 pt-1">
+                            <!-- Status / URL Server GOWA -->
+                            <div
+                                v-if="liveAccount.connected && !editingServerUrl"
+                                class="rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-gradient-to-r from-emerald-50/90 to-teal-50/60 dark:from-emerald-950/40 dark:to-teal-950/30 p-4"
+                            >
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div class="flex items-center gap-3.5 min-w-0">
+                                        <div class="size-11 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                            <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 9.75a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375m-13.5 3.01c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 0 1 .778-.332 48.294 48.294 0 0 0 5.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" />
+                                            </svg>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-mono text-base font-extrabold text-emerald-900 dark:text-emerald-200 leading-tight">
                                                     {{ liveAccount.phone || '-' }}
-                                                </div>
-                                                <div v-if="liveAccount.name" class="text-xs text-slate-700 dark:text-slate-300">
-                                                    Nama Akun: <span class="font-semibold text-slate-900 dark:text-white">{{ liveAccount.name }}</span>
-                                                </div>
-                                                <div v-if="liveAccount.checked_at" class="text-[11px] text-slate-500 dark:text-slate-400">
-                                                    Terakhir dicek: {{ liveAccount.checked_at }}
-                                                </div>
+                                                </span>
+                                                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-900/70 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+                                                    <span class="size-1.5 rounded-full bg-emerald-500" />
+                                                    Terhubung
+                                                </span>
                                             </div>
-                                            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                                                <SecondaryButton
-                                                    type="button"
-                                                    class="!py-1.5 !px-3 !text-xs"
-                                                    :disabled="checkingStatus"
-                                                    @click="checkAccountStatus"
-                                                >
-                                                    {{ checkingStatus ? 'Memeriksa...' : 'Cek Status Akun' }}
-                                                </SecondaryButton>
-                                                <button
-                                                    type="button"
-                                                    class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline px-2 py-1"
-                                                    @click="editingServerUrl = true"
-                                                >
-                                                    Ubah URL Server
-                                                </button>
+                                            <div class="mt-0.5 text-xs text-slate-600 dark:text-slate-300 truncate">
+                                                <span v-if="liveAccount.name">Akun: <strong class="text-slate-900 dark:text-white">{{ liveAccount.name }}</strong></span>
+                                                <span v-if="liveAccount.name && liveAccount.checked_at" class="mx-1.5 text-slate-400">&middot;</span>
+                                                <span v-if="liveAccount.checked_at" class="text-[11px] text-slate-500 dark:text-slate-400">Dicek: {{ liveAccount.checked_at }}</span>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <!-- Input Base URL Server GOWA (saat belum terhubung atau mode ubah) -->
-                                    <template v-else>
-                                        <div class="flex flex-wrap items-center justify-between gap-2">
-                                            <InputLabel for="gowa_base_url" value="Base URL Server GOWA" />
-                                            <div class="flex items-center gap-2">
-                                                <SecondaryButton
-                                                    v-if="gowa.gowa_base_url || form.gowa_base_url"
-                                                    type="button"
-                                                    class="!py-1 !px-2.5 !text-xs"
-                                                    :disabled="checkingStatus"
-                                                    @click="checkAccountStatus"
-                                                >
-                                                    {{ checkingStatus ? 'Memeriksa...' : 'Cek Status Akun' }}
-                                                </SecondaryButton>
-                                                <button
-                                                    v-if="liveAccount.connected && editingServerUrl"
-                                                    type="button"
-                                                    class="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline"
-                                                    @click="editingServerUrl = false"
-                                                >
-                                                    Batal Ubah
-                                                </button>
-                                            </div>
-                                        </div>
+                                    <div class="flex flex-wrap items-center gap-2 shrink-0 sm:justify-end">
+                                        <SecondaryButton
+                                            type="button"
+                                            class="!py-1.5 !px-3 !text-xs"
+                                            :disabled="checkingStatus"
+                                            @click="checkAccountStatus"
+                                        >
+                                            {{ checkingStatus ? 'Memeriksa...' : 'Cek Status Akun' }}
+                                        </SecondaryButton>
+                                        <SecondaryButton
+                                            type="button"
+                                            class="!py-1.5 !px-3 !text-xs"
+                                            @click="editingServerUrl = true"
+                                        >
+                                            Ubah URL Server
+                                        </SecondaryButton>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div
+                                v-else
+                                class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/30 p-4 space-y-2"
+                            >
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <InputLabel for="gowa_base_url" value="Base URL Server GOWA" />
+                                    <div class="flex items-center gap-2">
+                                        <SecondaryButton
+                                            v-if="gowa.gowa_base_url || form.gowa_base_url"
+                                            type="button"
+                                            class="!py-1 !px-2.5 !text-xs"
+                                            :disabled="checkingStatus"
+                                            @click="checkAccountStatus"
+                                        >
+                                            {{ checkingStatus ? 'Memeriksa...' : 'Cek Status Akun' }}
+                                        </SecondaryButton>
+                                        <button
+                                            v-if="liveAccount.connected && editingServerUrl"
+                                            type="button"
+                                            class="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline"
+                                            @click="editingServerUrl = false"
+                                        >
+                                            Batal Ubah
+                                        </button>
+                                    </div>
+                                </div>
+                                <TextInput
+                                    id="gowa_base_url"
+                                    v-model="form.gowa_base_url"
+                                    :uppercase="false"
+                                    type="url"
+                                    class="block w-full font-mono text-xs"
+                                    placeholder="http://localhost:3000 atau https://gowa.domain.go.id"
+                                />
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Tanpa garis miring di akhir dan tanpa <code>/send/message</code>. Setelah disimpan, sistem otomatis memeriksa nomor WhatsApp yang terhubung.
+                                </p>
+                                <p v-if="liveAccount.checked_at && !liveAccount.connected" class="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+                                    Pengecekan terakhir ({{ liveAccount.checked_at }}): belum ada nomor WhatsApp yang terhubung.
+                                </p>
+                                <InputError :message="form.errors.gowa_base_url" />
+                            </div>
+
+                            <!-- Autentikasi & Batas Waktu (3 kolom seimbang) -->
+                            <div class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/40 dark:bg-slate-800/20 p-4 space-y-3.5">
+                                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                    Autentikasi &amp; Batas Waktu
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div>
+                                        <InputLabel for="gowa_username" value="Username Basic Auth" />
                                         <TextInput
-                                            id="gowa_base_url"
-                                            v-model="form.gowa_base_url"
+                                            id="gowa_username"
+                                            v-model="form.gowa_username"
                                             :uppercase="false"
-                                            type="url"
-                                            class="mt-1 block w-full"
-                                            placeholder="http://localhost:3000 atau https://gowa.domain.go.id"
+                                            type="text"
+                                            class="mt-1 block w-full text-xs"
+                                            placeholder="Opsional (mis. admin)"
+                                            autocomplete="off"
+                                        />
+                                        <InputError :message="form.errors.gowa_username" class="mt-1" />
+                                    </div>
+
+                                    <div>
+                                        <InputLabel for="gowa_password" value="Password Basic Auth" />
+                                        <TextInput
+                                            id="gowa_password"
+                                            v-model="form.gowa_password"
+                                            :uppercase="false"
+                                            type="password"
+                                            class="mt-1 block w-full text-xs"
+                                            :placeholder="gowa.has_password ? '•••••••• (tidak diubah)' : 'Opsional'"
+                                            autocomplete="new-password"
+                                        />
+                                        <div v-if="gowa.has_password" class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+                                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">Tersimpan</span>
+                                            <label class="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 cursor-pointer">
+                                                <input v-model="form.clear_password" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
+                                                <span>Hapus</span>
+                                            </label>
+                                        </div>
+                                        <InputError :message="form.errors.gowa_password" class="mt-1" />
+                                    </div>
+
+                                    <div>
+                                        <InputLabel for="gowa_timeout" value="Timeout Koneksi (detik)" />
+                                        <TextInput
+                                            id="gowa_timeout"
+                                            v-model="form.gowa_timeout"
+                                            :uppercase="false"
+                                            type="number"
+                                            min="3"
+                                            max="30"
+                                            class="mt-1 block w-full text-xs"
                                         />
                                         <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                            Tanpa garis miring di akhir dan tanpa <code>/send/message</code>. Setelah disimpan, sistem otomatis memeriksa dan menampilkan nomor WhatsApp yang terhubung.
+                                            Rentang 3–30 detik (bawaan: 10).
                                         </p>
-                                        <p v-if="liveAccount.checked_at && !liveAccount.connected" class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
-                                            Pengecekan terakhir ({{ liveAccount.checked_at }}): belum ada nomor WhatsApp yang terhubung.
-                                        </p>
-                                        <InputError :message="form.errors.gowa_base_url" class="mt-1" />
-                                    </template>
-                                </div>
-
-                                <div>
-                                    <InputLabel for="gowa_username" value="Username Basic Auth (Opsional)" />
-                                    <TextInput
-                                        id="gowa_username"
-                                        v-model="form.gowa_username"
-                                        :uppercase="false"
-                                        type="text"
-                                        class="mt-1 block w-full"
-                                        placeholder="admin"
-                                        autocomplete="off"
-                                    />
-                                    <InputError :message="form.errors.gowa_username" class="mt-1" />
-                                </div>
-
-                                <div>
-                                    <InputLabel for="gowa_password" value="Password Basic Auth (Opsional)" />
-                                    <TextInput
-                                        id="gowa_password"
-                                        v-model="form.gowa_password"
-                                        :uppercase="false"
-                                        type="password"
-                                        class="mt-1 block w-full"
-                                        :placeholder="gowa.has_password ? '•••••••• (biarkan kosong jika tidak diubah)' : 'Masukkan password Basic Auth'"
-                                        autocomplete="new-password"
-                                    />
-                                    <div v-if="gowa.has_password" class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                                        <span class="text-emerald-600 dark:text-emerald-400 font-medium">Password tersimpan terenkripsi.</span>
-                                        <label class="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400 cursor-pointer">
-                                            <input v-model="form.clear_password" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
-                                            <span>Hapus password</span>
-                                        </label>
+                                        <InputError :message="form.errors.gowa_timeout" class="mt-1" />
                                     </div>
-                                    <InputError :message="form.errors.gowa_password" class="mt-1" />
                                 </div>
+                            </div>
 
-                                <div class="md:col-span-2">
-                                    <InputLabel for="gowa_timeout" value="Timeout Koneksi (detik)" />
-                                    <TextInput
-                                        id="gowa_timeout"
-                                        v-model="form.gowa_timeout"
-                                        :uppercase="false"
-                                        type="number"
-                                        min="3"
-                                        max="30"
-                                        class="mt-1 block w-full"
-                                    />
-                                    <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                        Nilai antara 3 sampai 30 detik (bawaan: 10 detik).
-                                    </p>
-                                    <InputError :message="form.errors.gowa_timeout" class="mt-1" />
-                                </div>
+                            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Status saat ini:
+                                    <strong :class="form.gowa_enabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'">
+                                        {{ form.gowa_enabled ? 'Aktif' : 'Nonaktif' }}
+                                    </strong>
+                                </span>
+                                <PrimaryButton type="submit" :disabled="form.processing">
+                                    Simpan Pengaturan GOWA
+                                </PrimaryButton>
                             </div>
                         </div>
                     </section>
 
-                    <!-- STACK 2: Penerima Admin Bidang & Template Pesan -->
-                    <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                    <!-- TAB 2: Penerima Admin Bidang & Template Pesan -->
+                    <section
+                        v-show="activeTab === 'penerima'"
+                        class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                    >
                         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
                             <div>
                                 <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                                    2. Penerima Admin Bidang &amp; Template Pesan
+                                    Penerima Admin Bidang &amp; Template Pesan
                                 </h3>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">
                                     Tentukan nomor WhatsApp personal atau ID grup WhatsApp Admin Bidang Perpustakaan.
@@ -444,11 +529,14 @@ const submitTest = () => {
                     </section>
                 </form>
 
-                <!-- STACK 3: Uji Coba Kirim WhatsApp -->
-                <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- TAB 3: Uji Coba Kirim WhatsApp -->
+                <section
+                    v-show="activeTab === 'uji'"
+                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                >
                     <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
                         <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                            3. Uji Coba Kirim WhatsApp
+                            Uji Coba Kirim WhatsApp
                         </h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400">
                             Simpan pengaturan terlebih dahulu sebelum mengirim pesan uji coba menggunakan konfigurasi GOWA yang tersimpan.

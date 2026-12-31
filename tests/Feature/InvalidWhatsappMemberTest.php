@@ -19,6 +19,12 @@ beforeEach(function (): void {
     file_put_contents($this->tempEnvPath, "APP_NAME=SITEMO\n");
     config()->set('services.inlislite', [
         'ssh_host' => '',
+        'ssh_port' => '',
+        'ssh_username' => '',
+        'ssh_auth_type' => '',
+        'ssh_password' => '',
+        'ssh_private_key' => '',
+        'ssh_passphrase' => '',
         'db_host' => '',
         'db_port' => '',
         'db_database' => '',

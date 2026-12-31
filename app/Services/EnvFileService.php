@@ -34,10 +34,18 @@ class EnvFileService
 
         if (
             strlen($value) >= 2
-            && (
-                ($value[0] === '"' && $value[strlen($value) - 1] === '"')
-                || ($value[0] === "'" && $value[strlen($value) - 1] === "'")
-            )
+            && $value[0] === '"'
+            && $value[strlen($value) - 1] === '"'
+        ) {
+            $value = strtr(substr($value, 1, -1), [
+                '\\n' => "\n",
+                '\\"' => '"',
+                '\\\\' => '\\',
+            ]);
+        } elseif (
+            strlen($value) >= 2
+            && $value[0] === "'"
+            && $value[strlen($value) - 1] === "'"
         ) {
             $value = substr($value, 1, -1);
         }
@@ -60,9 +68,9 @@ class EnvFileService
             return false;
         }
 
-        $cleanValue = str_replace(["\r", "\n"], '', trim($value));
+        $cleanValue = str_replace(["\r\n", "\r"], "\n", trim($value));
         $encoded = preg_match('/[\s#"\'=]/', $cleanValue) === 1
-            ? '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $cleanValue).'"'
+            ? '"'.str_replace(['\\', '"', "\n"], ['\\\\', '\\"', '\\n'], $cleanValue).'"'
             : $cleanValue;
 
         $line = $key.'='.$encoded;

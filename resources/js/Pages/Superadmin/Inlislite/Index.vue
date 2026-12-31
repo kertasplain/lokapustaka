@@ -44,6 +44,21 @@ const props = defineProps({
     },
 });
 
+const activeTab = ref('pengaturan');
+
+const tabs = computed(() => [
+    { id: 'pengaturan', label: 'Pengaturan & Koneksi' },
+    { id: 'sinkronisasi', label: 'Sinkronisasi Data' },
+    { id: 'reminder', label: 'Pratinjau & Reminder H-1' },
+    { id: 'laporan', label: 'Laporan Harian' },
+    { id: 'riwayat', label: 'Riwayat Pengiriman', badge: props.logs?.length ?? 0 },
+]);
+
+const tabButtonClass = (id) =>
+    activeTab.value === id
+        ? 'bg-[#082558] text-white dark:bg-blue-600 shadow-sm'
+        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+
 const placeholders = [
     { key: '{nama_instansi}', desc: 'Nama instansi' },
     { key: '{nama_anggota}', desc: 'Nama peminjam' },
@@ -74,23 +89,6 @@ const form = useForm({
     inlislite_enabled: Boolean(props.inlislite?.inlislite_enabled),
     inlislite_send_time: props.inlislite?.inlislite_send_time ?? '07:30',
     inlislite_days_before: props.inlislite?.inlislite_days_before ?? 1,
-    inlislite_ssh_host: '',
-    inlislite_ssh_port: props.inlislite?.inlislite_ssh_port ?? 22,
-    inlislite_ssh_username: props.inlislite?.inlislite_ssh_username ?? '',
-    inlislite_ssh_auth_type: props.inlislite?.inlislite_ssh_auth_type ?? 'password',
-    inlislite_ssh_password: '',
-    inlislite_ssh_private_key: '',
-    inlislite_ssh_passphrase: '',
-    clear_ssh_password: false,
-    clear_ssh_private_key: false,
-    clear_ssh_passphrase: false,
-    inlislite_db_host: props.inlislite?.inlislite_db_host ?? '127.0.0.1',
-    inlislite_db_port: props.inlislite?.inlislite_db_port ?? 3306,
-    inlislite_db_database: props.inlislite?.inlislite_db_database ?? 'inlislite_v3',
-    inlislite_db_username: props.inlislite?.inlislite_db_username ?? 'root',
-    inlislite_db_password: '',
-    clear_db_password: false,
-    inlislite_mysql_binary: props.inlislite?.inlislite_mysql_binary ?? 'mysql',
     inlislite_message_template: props.inlislite?.inlislite_message_template ?? props.inlislite?.default_template ?? '',
     inlislite_sync_enabled: Boolean(props.inlislite?.inlislite_sync_enabled),
     inlislite_target_perpustakaan_id: props.targetPerpustakaan?.id ?? props.inlislite?.inlislite_target_perpustakaan_id ?? '',
@@ -180,16 +178,18 @@ const resetTemplate = () => {
 const submitSettings = () => {
     form.put(route('superadmin.inlislite.update'), {
         preserveScroll: true,
-        onSuccess: () => {
-            form.inlislite_ssh_host = '';
-            form.inlislite_ssh_password = '';
-            form.inlislite_ssh_private_key = '';
-            form.inlislite_ssh_passphrase = '';
-            form.inlislite_db_password = '';
-            form.clear_ssh_password = false;
-            form.clear_ssh_private_key = false;
-            form.clear_ssh_passphrase = false;
-            form.clear_db_password = false;
+        onError: (errors) => {
+            const keys = Object.keys(errors);
+            if (keys.length === 0) {
+                return;
+            }
+            if (keys.some((k) => k.startsWith('inlislite_daily_report_'))) {
+                activeTab.value = 'laporan';
+            } else if (keys.includes('inlislite_message_template')) {
+                activeTab.value = 'reminder';
+            } else {
+                activeTab.value = 'pengaturan';
+            }
         },
     });
 };
@@ -213,7 +213,7 @@ const runTestConnection = async () => {
     } catch {
         testResult.value = {
             ok: false,
-            message: 'Gagal memanggil endpoint uji koneksi SSH.',
+            message: 'Gagal memanggil endpoint uji koneksi INLISLite.',
         };
     } finally {
         testingConnection.value = false;
@@ -287,7 +287,7 @@ const sendNow = () => {
                         Reminder Peminjaman H-1 (INLISLite v3.3 via SSH)
                     </h2>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Baca data sirkulasi jatuh tempo dari database MySQL/MariaDB INLISLite v3.3 melalui SSH dan kirim pengingat WhatsApp via GOWA.
+                        Sinkronisasi data, pratinjau sirkulasi jatuh tempo, pengingat H-1, dan laporan harian via GOWA.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -346,16 +346,45 @@ const sendNow = () => {
                     Server GOWA belum dikonfigurasi. Atur Base URL dan nomor pengirim terlebih dahulu di menu <strong>Notifikasi WhatsApp (GOWA)</strong> agar reminder dapat terkirim.
                 </div>
 
-                <form class="space-y-6" @submit.prevent="submitSettings">
-                    <!-- STACK 1: Jadwal, Koneksi SSH & Database INLISLite v3.3 -->
-                    <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- Tab Bar -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-1.5 overflow-x-auto">
+                    <nav class="flex items-center gap-1 min-w-max" aria-label="Tab Reminder INLISLite">
+                        <button
+                            v-for="tab in tabs"
+                            :key="tab.id"
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition"
+                            :class="tabButtonClass(tab.id)"
+                            @click="activeTab = tab.id"
+                        >
+                            <span>{{ tab.label }}</span>
+                            <span
+                                v-if="tab.badge !== undefined"
+                                class="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                                :class="activeTab === tab.id
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'"
+                            >
+                                {{ tab.badge }}
+                            </span>
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Form-backed tabs -->
+                <form v-show="activeTab === 'pengaturan' || activeTab === 'reminder' || activeTab === 'laporan'" class="space-y-6" @submit.prevent="submitSettings">
+                    <!-- TAB 1: Pengaturan & Koneksi -->
+                    <section
+                        v-show="activeTab === 'pengaturan'"
+                        class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                    >
                         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
                             <div>
                                 <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                                    1. Jadwal H-1, Koneksi SSH &amp; Database INLISLite v3.3
+                                    Jadwal H-1, Sinkronisasi &amp; Koneksi INLISLite v3.3
                                 </h3>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">
-                                    Semua kredensial SSH dan password database disimpan terenkripsi di database dan tidak pernah diekspos ke publik.
+                                    Seluruh kredensial SSH dan database disimpan di file <code>.env</code> server.
                                 </p>
                             </div>
                             <SecondaryButton
@@ -390,7 +419,7 @@ const sendNow = () => {
                                 <div class="text-xs">
                                     <div class="font-bold text-[#082558] dark:text-blue-100">Aktifkan Pengiriman Reminder Otomatis Harian</div>
                                     <div class="text-slate-600 dark:text-slate-400 mt-0.5">
-                                        Berjalan melalui scheduler Laravel (<code>php artisan schedule:run</code> / cron) setiap hari pada jam kirim WIB di bawah ini. Pengirim WhatsApp: <strong>{{ gowaPhone || (gowaReady ? 'GOWA Terkonfigurasi' : 'Belum diatur') }}</strong>.
+                                        Berjalan melalui scheduler Laravel setiap hari pada jam kirim WIB di bawah ini. Pengirim WhatsApp: <strong>{{ gowaPhone || (gowaReady ? 'GOWA Terkonfigurasi' : 'Belum diatur') }}</strong>.
                                     </div>
                                 </div>
                             </label>
@@ -485,268 +514,121 @@ const sendNow = () => {
                                 </div>
                             </div>
 
-                            <!-- Koneksi SSH -->
+                            <!-- Koneksi SSH & Database INLISLite v3.3 (.env only) -->
                             <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                    Koneksi SSH Server INLISLite
-                                </div>
-                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    <div class="md:col-span-2">
-                                        <InputLabel for="inlislite_ssh_host" value="Host / IP Server SSH (.env)" />
-                                        <div
-                                            v-if="inlislite.has_ssh_host"
-                                            class="mt-1 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 px-3.5 py-2.5 text-xs text-emerald-800 dark:text-emerald-200"
-                                        >
-                                            <div class="font-bold">IP / Host SSH sudah tersimpan dan disembunyikan.</div>
-                                            <p class="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">
-                                                Untuk keamanan, nilai disimpan &amp; diedit langsung melalui variabel <code>INLISLITE_SSH_HOST</code> pada file <code>.env</code> server.
-                                            </p>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                            Status Koneksi SSH &amp; Database INLISLite v3.3 (.env)
                                         </div>
-                                        <template v-else>
-                                            <TextInput
-                                                id="inlislite_ssh_host"
-                                                v-model="form.inlislite_ssh_host"
-                                                :uppercase="false"
-                                                type="text"
-                                                class="mt-1 block w-full font-mono text-xs"
-                                                placeholder="192.168.1.50 atau inlislite.domain.go.id"
-                                            />
-                                            <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                                Setelah disimpan, nilai akan ditulis ke <code>.env</code> (<code>INLISLITE_SSH_HOST</code>) dan tidak ditampilkan kembali di panel ini.
-                                            </p>
-                                        </template>
-                                        <InputError :message="form.errors.inlislite_ssh_host" class="mt-1" />
+                                        <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                            Seluruh kredensial SSH dan database dikelola langsung melalui file <code>.env</code> server dan tidak pernah ditampilkan atau diubah lewat web panel.
+                                        </p>
                                     </div>
-                                    <div>
-                                        <InputLabel for="inlislite_ssh_port" value="Port SSH" />
-                                        <TextInput
-                                            id="inlislite_ssh_port"
-                                            v-model="form.inlislite_ssh_port"
-                                            :uppercase="false"
-                                            type="number"
-                                            min="1"
-                                            max="65535"
-                                            class="mt-1 block w-full"
-                                        />
-                                        <InputError :message="form.errors.inlislite_ssh_port" class="mt-1" />
-                                    </div>
+                                    <span
+                                        class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset"
+                                        :class="inlislite.ssh_config_in_env && inlislite.db_config_in_env
+                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20'
+                                            : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-amber-600/20'"
+                                    >
+                                        {{ inlislite.ssh_config_in_env && inlislite.db_config_in_env ? 'Lengkap di .env' : 'Periksa File .env' }}
+                                    </span>
                                 </div>
 
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div>
-                                        <InputLabel for="inlislite_ssh_username" value="Username SSH" />
-                                        <TextInput
-                                            id="inlislite_ssh_username"
-                                            v-model="form.inlislite_ssh_username"
-                                            :uppercase="false"
-                                            type="text"
-                                            class="mt-1 block w-full font-mono text-xs"
-                                            placeholder="ubuntu atau root"
-                                            autocomplete="off"
-                                        />
-                                        <InputError :message="form.errors.inlislite_ssh_username" class="mt-1" />
-                                    </div>
-
-                                    <div>
-                                        <InputLabel for="inlislite_ssh_auth_type" value="Metode Autentikasi SSH" />
-                                        <select
-                                            id="inlislite_ssh_auth_type"
-                                            v-model="form.inlislite_ssh_auth_type"
-                                            class="mt-1 block w-full rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm shadow-sm focus:border-[#1352B8] focus:ring-[#1352B8]"
-                                        >
-                                            <option value="password">Password SSH</option>
-                                            <option value="key">Private Key SSH</option>
-                                        </select>
-                                        <InputError :message="form.errors.inlislite_ssh_auth_type" class="mt-1" />
-                                    </div>
-                                </div>
-
-                                <div v-if="form.inlislite_ssh_auth_type === 'password'">
-                                    <InputLabel for="inlislite_ssh_password" value="Password SSH" />
-                                    <TextInput
-                                        id="inlislite_ssh_password"
-                                        v-model="form.inlislite_ssh_password"
-                                        :uppercase="false"
-                                        type="password"
-                                        class="mt-1 block w-full"
-                                        :placeholder="inlislite.has_ssh_password ? '•••••••• (biarkan kosong jika tidak diubah)' : 'Masukkan password SSH'"
-                                        autocomplete="new-password"
-                                    />
-                                    <div v-if="inlislite.has_ssh_password" class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                                        <span class="text-emerald-600 dark:text-emerald-400 font-medium">Password SSH tersimpan terenkripsi.</span>
-                                        <label class="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400 cursor-pointer">
-                                            <input v-model="form.clear_ssh_password" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
-                                            <span>Hapus password</span>
-                                        </label>
-                                    </div>
-                                    <InputError :message="form.errors.inlislite_ssh_password" class="mt-1" />
-                                </div>
-
-                                <div v-else class="space-y-4">
-                                    <div>
-                                        <InputLabel for="inlislite_ssh_private_key" value="Private Key SSH (OpenSSH / PEM)" />
-                                        <TextareaInput
-                                            id="inlislite_ssh_private_key"
-                                            v-model="form.inlislite_ssh_private_key"
-                                            :uppercase="false"
-                                            rows="5"
-                                            class="mt-1 block w-full font-mono text-xs"
-                                            :placeholder="inlislite.has_ssh_private_key ? 'Private key tersimpan terenkripsi (biarkan kosong jika tidak diubah)' : '-----BEGIN OPENSSH PRIVATE KEY-----'"
-                                        />
-                                        <div v-if="inlislite.has_ssh_private_key" class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">Private Key tersimpan terenkripsi.</span>
-                                            <label class="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400 cursor-pointer">
-                                                <input v-model="form.clear_ssh_private_key" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
-                                                <span>Hapus key</span>
-                                            </label>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                                    <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2.5">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-bold text-[#082558] dark:text-white">Koneksi SSH Server</span>
+                                            <span
+                                                class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                                :class="inlislite.ssh_config_in_env
+                                                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                                    : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'"
+                                            >
+                                                {{ inlislite.ssh_config_in_env ? 'Disimpan di .env' : 'Belum Lengkap' }}
+                                            </span>
                                         </div>
-                                        <InputError :message="form.errors.inlislite_ssh_private_key" class="mt-1" />
+                                        <ul class="space-y-1.5 text-[11px]">
+                                            <li class="flex items-center justify-between gap-2">
+                                                <span class="font-mono text-slate-600 dark:text-slate-300">Host / IP SSH</span>
+                                                <span :class="inlislite.has_ssh_host ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
+                                                    {{ inlislite.has_ssh_host ? 'Tersimpan' : 'Kosong' }}
+                                                </span>
+                                            </li>
+                                            <li class="flex items-center justify-between gap-2">
+                                                <span class="font-mono text-slate-600 dark:text-slate-300">Username SSH</span>
+                                                <span :class="inlislite.has_ssh_username ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
+                                                    {{ inlislite.has_ssh_username ? 'Tersimpan' : 'Kosong' }}
+                                                </span>
+                                            </li>
+                                            <li class="flex items-center justify-between gap-2">
+                                                <span class="text-slate-600 dark:text-slate-300">Autentikasi ({{ inlislite.ssh_auth_type_label || 'Password SSH' }})</span>
+                                                <span :class="inlislite.has_ssh_auth ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
+                                                    {{ inlislite.has_ssh_auth ? 'Tersimpan' : 'Kosong' }}
+                                                </span>
+                                            </li>
+                                        </ul>
                                     </div>
 
-                                    <div>
-                                        <InputLabel for="inlislite_ssh_passphrase" value="Passphrase Private Key (Opsional)" />
-                                        <TextInput
-                                            id="inlislite_ssh_passphrase"
-                                            v-model="form.inlislite_ssh_passphrase"
-                                            :uppercase="false"
-                                            type="password"
-                                            class="mt-1 block w-full"
-                                            :placeholder="inlislite.has_ssh_passphrase ? '•••••••• (biarkan kosong jika tidak diubah)' : 'Kosongkan jika key tidak ber-passphrase'"
-                                            autocomplete="new-password"
-                                        />
-                                        <div v-if="inlislite.has_ssh_passphrase" class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">Passphrase tersimpan terenkripsi.</span>
-                                            <label class="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400 cursor-pointer">
-                                                <input v-model="form.clear_ssh_passphrase" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
-                                                <span>Hapus passphrase</span>
-                                            </label>
+                                    <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2.5">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-bold text-[#082558] dark:text-white">Database MySQL / MariaDB</span>
+                                            <span
+                                                class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                                :class="inlislite.db_config_in_env
+                                                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                                    : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'"
+                                            >
+                                                {{ inlislite.db_config_in_env ? 'Disimpan di .env' : 'Belum Lengkap' }}
+                                            </span>
                                         </div>
-                                        <InputError :message="form.errors.inlislite_ssh_passphrase" class="mt-1" />
+                                        <ul class="space-y-1.5 text-[11px]">
+                                            <li class="flex items-center justify-between gap-2">
+                                                <span class="text-slate-600 dark:text-slate-300">Host Database</span>
+                                                <span :class="inlislite.has_db_host ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
+                                                    {{ inlislite.has_db_host ? 'Tersimpan' : 'Kosong' }}
+                                                </span>
+                                            </li>
+                                            <li class="flex items-center justify-between gap-2">
+                                                <span class="text-slate-600 dark:text-slate-300">Nama Database</span>
+                                                <span :class="inlislite.has_db_database ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
+                                                    {{ inlislite.has_db_database ? 'Tersimpan' : 'Kosong' }}
+                                                </span>
+                                            </li>
+                                            <li class="flex items-center justify-between gap-2">
+                                                <span class="text-slate-600 dark:text-slate-300">Username Database</span>
+                                                <span :class="inlislite.has_db_username ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
+                                                    {{ inlislite.has_db_username ? 'Tersimpan' : 'Kosong' }}
+                                                </span>
+                                            </li>
+                                            <li class="flex items-center justify-between gap-2">
+                                                <span class="text-slate-600 dark:text-slate-300">Password Database</span>
+                                                <span :class="inlislite.has_db_password ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-slate-500 dark:text-slate-400 font-medium'">
+                                                    {{ inlislite.has_db_password ? 'Tersimpan' : 'Kosong (Opsional)' }}
+                                                </span>
+                                            </li>
+                                        </ul>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- Database MySQL INLISLite v3.3 -->
-                            <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                        Database MySQL / MariaDB INLISLite v3.3 (Di Server SSH)
-                                    </div>
-                                    <span
-                                        class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset"
-                                        :class="inlislite.db_config_in_env
-                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20'
-                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 ring-slate-500/20'"
-                                    >
-                                        Disimpan di .env
-                                    </span>
-                                </div>
-                                <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                                    Seluruh pengaturan database disimpan di file <code>.env</code> (<code>INLISLITE_DB_HOST</code>, <code>INLISLITE_DB_PORT</code>, <code>INLISLITE_DB_DATABASE</code>, <code>INLISLITE_DB_USERNAME</code>, <code>INLISLITE_DB_PASSWORD</code>, <code>INLISLITE_MYSQL_BINARY</code>), bukan di tabel database aplikasi.
-                                </p>
-                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                    <div class="md:col-span-2">
-                                        <InputLabel for="inlislite_db_host" value="Host Database" />
-                                        <TextInput
-                                            id="inlislite_db_host"
-                                            v-model="form.inlislite_db_host"
-                                            :uppercase="false"
-                                            type="text"
-                                            class="mt-1 block w-full font-mono text-xs"
-                                            placeholder="127.0.0.1"
-                                        />
-                                        <InputError :message="form.errors.inlislite_db_host" class="mt-1" />
-                                    </div>
-                                    <div>
-                                        <InputLabel for="inlislite_db_port" value="Port Database" />
-                                        <TextInput
-                                            id="inlislite_db_port"
-                                            v-model="form.inlislite_db_port"
-                                            :uppercase="false"
-                                            type="number"
-                                            min="1"
-                                            max="65535"
-                                            class="mt-1 block w-full"
-                                        />
-                                        <InputError :message="form.errors.inlislite_db_port" class="mt-1" />
-                                    </div>
-                                </div>
-
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div>
-                                        <InputLabel for="inlislite_db_database" value="Nama Database INLISLite" />
-                                        <TextInput
-                                            id="inlislite_db_database"
-                                            v-model="form.inlislite_db_database"
-                                            :uppercase="false"
-                                            type="text"
-                                            class="mt-1 block w-full font-mono text-xs"
-                                            placeholder="inlislite_v3"
-                                        />
-                                        <InputError :message="form.errors.inlislite_db_database" class="mt-1" />
-                                    </div>
-
-                                    <div>
-                                        <InputLabel for="inlislite_db_username" value="Username Database" />
-                                        <TextInput
-                                            id="inlislite_db_username"
-                                            v-model="form.inlislite_db_username"
-                                            :uppercase="false"
-                                            type="text"
-                                            class="mt-1 block w-full font-mono text-xs"
-                                            placeholder="root"
-                                            autocomplete="off"
-                                        />
-                                        <InputError :message="form.errors.inlislite_db_username" class="mt-1" />
-                                    </div>
-
-                                    <div>
-                                        <InputLabel for="inlislite_db_password" value="Password Database (Opsional)" />
-                                        <TextInput
-                                            id="inlislite_db_password"
-                                            v-model="form.inlislite_db_password"
-                                            :uppercase="false"
-                                            type="password"
-                                            class="mt-1 block w-full"
-                                            :placeholder="inlislite.has_db_password ? '•••••••• (biarkan kosong jika tidak diubah)' : 'Kosongkan jika tanpa password'"
-                                            autocomplete="new-password"
-                                        />
-                                        <div v-if="inlislite.has_db_password" class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">Password DB tersimpan di .env (INLISLITE_DB_PASSWORD).</span>
-                                            <label class="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400 cursor-pointer">
-                                                <input v-model="form.clear_db_password" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
-                                                <span>Hapus password</span>
-                                            </label>
-                                        </div>
-                                        <InputError :message="form.errors.inlislite_db_password" class="mt-1" />
-                                    </div>
-
-                                    <div>
-                                        <InputLabel for="inlislite_mysql_binary" value="Path Binary MySQL / MariaDB" />
-                                        <TextInput
-                                            id="inlislite_mysql_binary"
-                                            v-model="form.inlislite_mysql_binary"
-                                            :uppercase="false"
-                                            type="text"
-                                            class="mt-1 block w-full font-mono text-xs"
-                                            placeholder="mysql"
-                                        />
-                                        <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                            Contoh Windows XAMPP: <code>C:/xampp/mysql/bin/mysql.exe</code> atau Linux: <code>mysql</code>.
-                                        </p>
-                                        <InputError :message="form.errors.inlislite_mysql_binary" class="mt-1" />
-                                    </div>
-                                </div>
+                            <div class="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
+                                <PrimaryButton type="submit" :disabled="form.processing">
+                                    Simpan Pengaturan INLISLite
+                                </PrimaryButton>
                             </div>
                         </div>
                     </section>
 
-                    <!-- STACK 2: Template Pesan WhatsApp Pengingat H-1 -->
-                    <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                    <!-- TAB 3 (bagian template): Template Pesan WhatsApp Pengingat H-1 -->
+                    <section
+                        v-show="activeTab === 'reminder'"
+                        class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                    >
                         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
                             <div>
                                 <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                                    2. Template Pesan WhatsApp Pengingat H-1
+                                    Template Pesan WhatsApp Pengingat H-1
                                 </h3>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">
                                     Beberapa buku milik anggota yang sama pada tanggal jatuh tempo yang sama otomatis digabung menjadi 1 pesan WhatsApp.
@@ -790,14 +672,17 @@ const sendNow = () => {
 
                             <div class="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
                                 <PrimaryButton type="submit" :disabled="form.processing">
-                                    Simpan Pengaturan INLISLite
+                                    Simpan Template Pengingat
                                 </PrimaryButton>
                             </div>
                         </div>
                     </section>
 
-                    <!-- STACK 2C: Laporan Harian ke Admin Bidang (16:00 WIB) -->
-                    <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                    <!-- TAB 4: Laporan Harian ke Admin Bidang -->
+                    <section
+                        v-show="activeTab === 'laporan'"
+                        class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                    >
                         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
                             <div>
                                 <h3 class="text-base font-bold text-[#082558] dark:text-white">
@@ -892,8 +777,11 @@ const sendNow = () => {
                     </section>
                 </form>
 
-                <!-- STACK 2B: Sinkronisasi Data DINAS PERPUSTAKAAN DAN KEARSIPAN KABUPATEN MAGELANG -->
-                <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- TAB 2: Sinkronisasi Data -->
+                <section
+                    v-show="activeTab === 'sinkronisasi'"
+                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                >
                     <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/40">
                         <div>
                             <h3 class="text-base font-bold text-[#082558] dark:text-white">
@@ -1007,14 +895,17 @@ const sendNow = () => {
                     </div>
                 </section>
 
-                <!-- STACK 3: Pratinjau Peminjaman H-1 & Kirim Sekarang -->
-                <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- TAB 3 (bagian pratinjau): Pratinjau Peminjaman H-1 & Kirim Sekarang -->
+                <section
+                    v-show="activeTab === 'reminder'"
+                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                >
                     <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
                         <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                            3. Pratinjau Peminjaman Jatuh Tempo H-1 &amp; Kirim Sekarang
+                            Pratinjau Peminjaman Jatuh Tempo H-1 &amp; Kirim Sekarang
                         </h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400">
-                            Muat daftar peminjam jatuh tempo langsung dari database INLISLite v3.3 sebelum mengirim pengingat melalui GOWA.
+                            Muat daftar peminjam jatuh tempo langsung dari INLISLite v3.3 sebelum mengirim pengingat melalui GOWA.
                         </p>
                     </div>
 
@@ -1118,11 +1009,14 @@ const sendNow = () => {
                     </div>
                 </section>
 
-                <!-- STACK 4: Riwayat Pengiriman Reminder Terbaru -->
-                <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- TAB 5: Riwayat Pengiriman Reminder Terbaru -->
+                <section
+                    v-show="activeTab === 'riwayat'"
+                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                >
                     <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
                         <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                            4. Riwayat Pengiriman Reminder Terbaru
+                            Riwayat Pengiriman Reminder Terbaru
                         </h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400">
                             Menampilkan 20 log pengiriman pengingat pengembalian buku terakhir.

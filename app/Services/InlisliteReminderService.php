@@ -68,7 +68,7 @@ class InlisliteReminderService
                 'ok' => false,
                 'database' => '',
                 'active_loans' => 0,
-                'message' => 'Pengaturan SSH dan database INLISLite v3.3 belum lengkap. Simpan konfigurasi terlebih dahulu.',
+                'message' => 'Konfigurasi koneksi server INLISLite belum lengkap. Periksa file .env server terlebih dahulu.',
             ];
         }
 
@@ -95,7 +95,7 @@ class InlisliteReminderService
             'ok' => true,
             'database' => $database,
             'active_loans' => $activeLoans,
-            'message' => "Koneksi SSH & MySQL INLISLite v3.3 berhasil! Database: {$database}, peminjaman aktif: {$activeLoans} eksemplar.",
+            'message' => 'Koneksi ke server INLISLite berhasil! Saat ini terdapat '.number_format($activeLoans, 0, ',', '.').' eksemplar buku yang sedang dipinjam.',
         ];
     }
 

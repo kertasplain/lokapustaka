@@ -14,7 +14,6 @@ use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\WilayahSeeder;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -24,6 +23,12 @@ beforeEach(function (): void {
     file_put_contents($this->tempEnvPath, "APP_NAME=SITEMO\n");
     config()->set('services.inlislite', [
         'ssh_host' => '',
+        'ssh_port' => '',
+        'ssh_username' => '',
+        'ssh_auth_type' => '',
+        'ssh_password' => '',
+        'ssh_private_key' => '',
+        'ssh_passphrase' => '',
         'db_host' => '',
         'db_port' => '',
         'db_database' => '',
@@ -85,29 +90,37 @@ test('only superadmin can access inlislite settings and secrets are encrypted an
     $this->actingAs($mitra, 'sanctum')->get(route('superadmin.inlislite.edit'))->assertForbidden();
 
     $this->flushSession();
-    $this->actingAs($superadmin, 'sanctum')
-        ->put(route('superadmin.inlislite.update'), [
-            'inlislite_enabled' => true,
-            'inlislite_send_time' => '08:30',
-            'inlislite_days_before' => 1,
-            'inlislite_ssh_host' => '10.10.10.5',
-            'inlislite_ssh_port' => 2222,
-            'inlislite_ssh_username' => 'perpus',
-            'inlislite_ssh_auth_type' => 'key',
-            'inlislite_ssh_password' => 'PassSshRahasia',
-            'inlislite_ssh_private_key' => 'PRIVATE-KEY-CONTENT',
-            'inlislite_db_host' => '127.0.0.1',
-            'inlislite_db_port' => 3306,
-            'inlislite_db_database' => 'inlislite_v3',
-            'inlislite_db_username' => 'inlis_ro',
-            'inlislite_db_password' => 'PassDbRahasia',
-            'inlislite_mysql_binary' => 'mysql',
-        ])
-        ->assertRedirect(route('superadmin.inlislite.edit'));
-
-    // SSH host dan seluruh kredensial DB INLISLite disimpan ke .env, dikosongkan dari site_settings
     $envService = app(EnvFileService::class);
+    $settingService = app(InlisliteSettingService::class);
+
+    // Menyimpan seluruh 13 konfigurasi SSH & DB lewat service -> semua ditulis ke .env, kosong di site_settings
+    $multilineKey = "-----BEGIN OPENSSH PRIVATE KEY-----\nLINE-ONE\nLINE-TWO\n-----END OPENSSH PRIVATE KEY-----";
+    $settingService->update([
+        'inlislite_enabled' => true,
+        'inlislite_send_time' => '08:30',
+        'inlislite_days_before' => 1,
+        'inlislite_ssh_host' => '10.10.10.5',
+        'inlislite_ssh_port' => 2222,
+        'inlislite_ssh_username' => 'perpus',
+        'inlislite_ssh_auth_type' => 'key',
+        'inlislite_ssh_password' => 'PassSshRahasia',
+        'inlislite_ssh_private_key' => $multilineKey,
+        'inlislite_ssh_passphrase' => 'PassphraseRahasia',
+        'inlislite_db_host' => '127.0.0.1',
+        'inlislite_db_port' => 3306,
+        'inlislite_db_database' => 'inlislite_v3',
+        'inlislite_db_username' => 'inlis_ro',
+        'inlislite_db_password' => 'PassDbRahasia',
+        'inlislite_mysql_binary' => 'mysql',
+    ]);
+
     expect($envService->get('INLISLITE_SSH_HOST'))->toBe('10.10.10.5');
+    expect($envService->get('INLISLITE_SSH_PORT'))->toBe('2222');
+    expect($envService->get('INLISLITE_SSH_USERNAME'))->toBe('perpus');
+    expect($envService->get('INLISLITE_SSH_AUTH_TYPE'))->toBe('key');
+    expect($envService->get('INLISLITE_SSH_PASSWORD'))->toBe('PassSshRahasia');
+    expect($envService->get('INLISLITE_SSH_PRIVATE_KEY'))->toBe($multilineKey);
+    expect($envService->get('INLISLITE_SSH_PASSPHRASE'))->toBe('PassphraseRahasia');
     expect($envService->get('INLISLITE_DB_HOST'))->toBe('127.0.0.1');
     expect($envService->get('INLISLITE_DB_PORT'))->toBe('3306');
     expect($envService->get('INLISLITE_DB_DATABASE'))->toBe('inlislite_v3');
@@ -117,6 +130,12 @@ test('only superadmin can access inlislite settings and secrets are encrypted an
 
     foreach ([
         'inlislite_ssh_host',
+        'inlislite_ssh_port',
+        'inlislite_ssh_username',
+        'inlislite_ssh_auth_type',
+        'inlislite_ssh_password',
+        'inlislite_ssh_private_key',
+        'inlislite_ssh_passphrase',
         'inlislite_db_host',
         'inlislite_db_port',
         'inlislite_db_database',
@@ -127,11 +146,7 @@ test('only superadmin can access inlislite settings and secrets are encrypted an
         expect((string) SiteSetting::where('key', $key)->value('value'))->toBe('');
     }
 
-    // Secret SSH tersimpan terenkripsi di database
-    expect(Crypt::decryptString(SiteSetting::where('key', 'inlislite_ssh_password')->value('value')))->toBe('PassSshRahasia');
-    expect(Crypt::decryptString(SiteSetting::where('key', 'inlislite_ssh_private_key')->value('value')))->toBe('PRIVATE-KEY-CONTENT');
-
-    // Secret & IP SSH tidak dikembalikan ke props Superadmin
+    // Halaman Superadmin hanya menerima flag status aman (tanpa nilai mentah SSH/DB)
     $this->actingAs($superadmin, 'sanctum')
         ->get(route('superadmin.inlislite.edit'))
         ->assertOk()
@@ -140,61 +155,70 @@ test('only superadmin can access inlislite settings and secrets are encrypted an
             ->where('inlislite.inlislite_enabled', true)
             ->where('inlislite.has_ssh_host', true)
             ->where('inlislite.ssh_host_in_env', true)
+            ->where('inlislite.has_ssh_username', true)
+            ->where('inlislite.ssh_auth_type_label', 'Private Key SSH')
+            ->where('inlislite.has_ssh_auth', true)
+            ->where('inlislite.ssh_config_in_env', true)
+            ->where('inlislite.has_db_host', true)
+            ->where('inlislite.has_db_database', true)
+            ->where('inlislite.has_db_username', true)
             ->where('inlislite.db_config_in_env', true)
             ->where('inlislite.has_ssh_password', true)
             ->where('inlislite.has_ssh_private_key', true)
+            ->where('inlislite.has_ssh_passphrase', true)
             ->where('inlislite.has_db_password', true)
+            ->where('inlislite.is_configured', true)
             ->missing('inlislite.inlislite_ssh_host')
+            ->missing('inlislite.inlislite_ssh_port')
+            ->missing('inlislite.inlislite_ssh_username')
+            ->missing('inlislite.inlislite_ssh_auth_type')
             ->missing('inlislite.inlislite_ssh_password')
             ->missing('inlislite.inlislite_ssh_private_key')
+            ->missing('inlislite.inlislite_ssh_passphrase')
+            ->missing('inlislite.inlislite_db_host')
+            ->missing('inlislite.inlislite_db_port')
+            ->missing('inlislite.inlislite_db_database')
+            ->missing('inlislite.inlislite_db_username')
             ->missing('inlislite.inlislite_db_password')
+            ->missing('inlislite.inlislite_mysql_binary')
         );
 
-    // Menyimpan ulang tanpa mengisi inlislite_ssh_host tidak menghapus nilai di .env,
-    // dan mengirim nilai baru lewat form web tidak menimpa INLISLITE_SSH_HOST di .env.
+    // PUT lewat web menyimpan jadwal tanpa butuh field SSH/DB dan TIDAK bisa menimpa nilai di .env
     $this->actingAs($superadmin, 'sanctum')
         ->put(route('superadmin.inlislite.update'), [
             'inlislite_enabled' => true,
             'inlislite_send_time' => '09:00',
-            'inlislite_days_before' => 1,
-            'inlislite_ssh_host' => '',
-            'inlislite_ssh_port' => 2222,
-            'inlislite_ssh_username' => 'perpus',
-            'inlislite_ssh_auth_type' => 'key',
-            'inlislite_db_host' => '127.0.0.1',
-            'inlislite_db_port' => 3306,
-            'inlislite_db_database' => 'inlislite_v3',
-            'inlislite_db_username' => 'inlis_ro',
-            'inlislite_mysql_binary' => 'mysql',
-        ])
-        ->assertRedirect(route('superadmin.inlislite.edit'));
-
-    expect($envService->get('INLISLITE_SSH_HOST'))->toBe('10.10.10.5');
-
-    $this->actingAs($superadmin, 'sanctum')
-        ->put(route('superadmin.inlislite.update'), [
-            'inlislite_enabled' => true,
-            'inlislite_send_time' => '09:00',
-            'inlislite_days_before' => 1,
+            'inlislite_days_before' => 2,
             'inlislite_ssh_host' => '99.99.99.99',
-            'inlislite_ssh_port' => 2222,
-            'inlislite_ssh_username' => 'perpus',
-            'inlislite_ssh_auth_type' => 'key',
-            'inlislite_db_host' => '127.0.0.1',
-            'inlislite_db_port' => 3306,
-            'inlislite_db_database' => 'inlislite_v3',
-            'inlislite_db_username' => 'inlis_ro',
-            'inlislite_mysql_binary' => 'mysql',
+            'inlislite_ssh_username' => 'hacker',
+            'inlislite_ssh_password' => 'hijacked',
+            'inlislite_db_host' => '99.99.99.98',
+            'inlislite_db_database' => 'evil_db',
+            'inlislite_db_password' => 'evil_pass',
+            'clear_ssh_password' => true,
+            'clear_db_password' => true,
         ])
         ->assertRedirect(route('superadmin.inlislite.edit'));
 
     expect($envService->get('INLISLITE_SSH_HOST'))->toBe('10.10.10.5');
-    expect((string) SiteSetting::where('key', 'inlislite_ssh_host')->value('value'))->toBe('');
+    expect($envService->get('INLISLITE_SSH_USERNAME'))->toBe('perpus');
+    expect($envService->get('INLISLITE_SSH_PASSWORD'))->toBe('PassSshRahasia');
+    expect($envService->get('INLISLITE_DB_HOST'))->toBe('127.0.0.1');
+    expect($envService->get('INLISLITE_DB_DATABASE'))->toBe('inlislite_v3');
+    expect($envService->get('INLISLITE_DB_PASSWORD'))->toBe('PassDbRahasia');
+    expect($settingService->config()['send_time'])->toBe('09:00');
+    expect($settingService->config()['days_before'])->toBe(2);
 
     // Mengedit langsung file .env terbaca oleh InlisliteSettingService
     file_put_contents($this->tempEnvPath, implode("\n", [
         'APP_NAME=SITEMO',
         'INLISLITE_SSH_HOST=10.20.30.40',
+        'INLISLITE_SSH_PORT=2200',
+        'INLISLITE_SSH_USERNAME=env_ssh_user',
+        'INLISLITE_SSH_AUTH_TYPE=password',
+        'INLISLITE_SSH_PASSWORD=EnvSshPass',
+        'INLISLITE_SSH_PRIVATE_KEY="-----BEGIN KEY-----\nABC\n-----END KEY-----"',
+        'INLISLITE_SSH_PASSPHRASE=EnvPassphrase',
         'INLISLITE_DB_HOST=10.20.30.41',
         'INLISLITE_DB_PORT=3307',
         'INLISLITE_DB_DATABASE=inlis_env',
@@ -202,9 +226,15 @@ test('only superadmin can access inlislite settings and secrets are encrypted an
         'INLISLITE_DB_PASSWORD=EnvPassword123',
         'INLISLITE_MYSQL_BINARY=/usr/bin/mariadb',
     ])."\n");
-    app(InlisliteSettingService::class)->forget();
-    $envCfg = app(InlisliteSettingService::class)->config();
+    $settingService->forget();
+    $envCfg = $settingService->config();
     expect($envCfg['ssh_host'])->toBe('10.20.30.40');
+    expect($envCfg['ssh_port'])->toBe(2200);
+    expect($envCfg['ssh_username'])->toBe('env_ssh_user');
+    expect($envCfg['ssh_auth_type'])->toBe('password');
+    expect($envCfg['ssh_password'])->toBe('EnvSshPass');
+    expect($envCfg['ssh_private_key'])->toBe("-----BEGIN KEY-----\nABC\n-----END KEY-----");
+    expect($envCfg['ssh_passphrase'])->toBe('EnvPassphrase');
     expect($envCfg['db_host'])->toBe('10.20.30.41');
     expect($envCfg['db_port'])->toBe(3307);
     expect($envCfg['db_database'])->toBe('inlis_env');
@@ -212,26 +242,19 @@ test('only superadmin can access inlislite settings and secrets are encrypted an
     expect($envCfg['db_password'])->toBe('EnvPassword123');
     expect($envCfg['mysql_binary'])->toBe('/usr/bin/mariadb');
 
-    // Hapus password DB lewat form mengosongkan INLISLITE_DB_PASSWORD di .env
-    $this->actingAs($superadmin, 'sanctum')
-        ->put(route('superadmin.inlislite.update'), [
-            'inlislite_enabled' => true,
-            'inlislite_send_time' => '09:00',
-            'inlislite_days_before' => 1,
-            'inlislite_ssh_port' => 2222,
-            'inlislite_ssh_username' => 'perpus',
-            'inlislite_ssh_auth_type' => 'key',
-            'inlislite_db_host' => '10.20.30.41',
-            'inlislite_db_port' => 3307,
-            'inlislite_db_database' => 'inlis_env',
-            'inlislite_db_username' => 'env_reader',
-            'clear_db_password' => true,
-            'inlislite_mysql_binary' => '/usr/bin/mariadb',
-        ])
-        ->assertRedirect(route('superadmin.inlislite.edit'));
+    // Clear secrets secara programatik mengosongkan .env
+    $settingService->update([
+        'inlislite_enabled' => true,
+        'inlislite_send_time' => '09:00',
+        'inlislite_days_before' => 1,
+        'clear_ssh_password' => true,
+        'clear_db_password' => true,
+    ]);
 
+    expect($envService->get('INLISLITE_SSH_PASSWORD'))->toBe('');
     expect($envService->get('INLISLITE_DB_PASSWORD'))->toBe('');
-    expect(app(InlisliteSettingService::class)->config()['db_password'])->toBe('');
+    expect($settingService->config()['ssh_password'])->toBe('');
+    expect($settingService->config()['db_password'])->toBe('');
 
     // Secret tidak bocor ke halaman publik
     $this->get('/')

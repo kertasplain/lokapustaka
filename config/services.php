@@ -51,6 +51,12 @@ return [
 
     'inlislite' => [
         'ssh_host' => env('INLISLITE_SSH_HOST', ''),
+        'ssh_port' => env('INLISLITE_SSH_PORT', ''),
+        'ssh_username' => env('INLISLITE_SSH_USERNAME', ''),
+        'ssh_auth_type' => env('INLISLITE_SSH_AUTH_TYPE', ''),
+        'ssh_password' => env('INLISLITE_SSH_PASSWORD', ''),
+        'ssh_private_key' => env('INLISLITE_SSH_PRIVATE_KEY', ''),
+        'ssh_passphrase' => env('INLISLITE_SSH_PASSPHRASE', ''),
         'db_host' => env('INLISLITE_DB_HOST', ''),
         'db_port' => env('INLISLITE_DB_PORT', ''),
         'db_database' => env('INLISLITE_DB_DATABASE', ''),
