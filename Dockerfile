@@ -57,6 +57,7 @@ COPY docker/php/zz-docker.conf /usr/local/etc/php-fpm.d/zz-docker.conf
 COPY docker/nginx/default.conf /etc/nginx/http.d/default.conf
 COPY docker/supervisor/supervisord.conf /etc/supervisor/supervisord.conf
 COPY docker/supervisor/queue-worker.conf /etc/supervisor/conf.d/queue-worker.conf
+COPY docker/supervisor/scheduler.conf /etc/supervisor/conf.d/scheduler.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \

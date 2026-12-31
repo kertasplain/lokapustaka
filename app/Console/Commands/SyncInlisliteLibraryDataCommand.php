@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 class SyncInlisliteLibraryDataCommand extends Command
 {
     protected $signature = 'inlislite:sync-library-data
-        {--scheduled : Mode terjadwal (hanya jalan jika aktif dan sesuai jam kirim WIB)}';
+        {--scheduled : Mode terjadwal (hanya jalan jika aktif setiap interval 30 menit WIB)}';
 
     protected $description = 'Sinkronisasi data pengunjung, koleksi, anggota, dan sirkulasi DINAS PERPUSTAKAAN DAN KEARSIPAN KABUPATEN MAGELANG dari INLISLite v3.3 via SSH.';
 
@@ -24,7 +24,7 @@ class SyncInlisliteLibraryDataCommand extends Command
                 return self::SUCCESS;
             }
 
-            if (now('Asia/Jakarta')->format('H:i') !== $config['send_time']) {
+            if (((int) now('Asia/Jakarta')->minute % 30) !== 0) {
                 return self::SUCCESS;
             }
         }

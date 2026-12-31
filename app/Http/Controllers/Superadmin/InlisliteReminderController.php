@@ -14,6 +14,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,28 +38,40 @@ class InlisliteReminderController extends Controller
             ->latest('id')
             ->limit(20)
             ->get()
-            ->map(fn (InlisliteReminderLog $log): array => [
-                'id' => $log->id,
-                'due_date' => $log->due_date?->format('Y-m-d'),
-                'member_no' => $log->member_no,
-                'member_name' => $log->member_name,
-                'phone' => $log->phone,
-                'books_count' => $log->books_count,
-                'books_summary' => $log->books_summary,
-                'status' => $log->status,
-                'error_message' => $log->error_message,
-                'sent_at' => $log->sent_at?->format('d M Y H:i'),
-                'created_at' => $log->created_at?->format('d M Y H:i'),
-                'triggered_by_name' => $log->triggeredBy?->name ?? 'Jadwal Otomatis',
-            ])
+            ->map(function (InlisliteReminderLog $log): array {
+                $errorMessage = $log->error_message;
+                if (is_string($errorMessage) && (str_contains($errorMessage, 'status HTTP 400') || stripos($errorMessage, 'not on WhatsApp') !== false)) {
+                    $errorMessage = 'Nomor tidak ada di Whatsapp';
+                }
+
+                return [
+                    'id' => $log->id,
+                    'due_date' => $log->due_date?->format('Y-m-d'),
+                    'member_no' => $log->member_no,
+                    'member_name' => $log->member_name,
+                    'phone' => $log->phone,
+                    'books_count' => $log->books_count,
+                    'books_summary' => $log->books_summary,
+                    'status' => $log->status,
+                    'error_message' => $errorMessage,
+                    'sent_at' => $log->sent_at?->format('d M Y H:i'),
+                    'created_at' => $log->created_at?->format('d M Y H:i'),
+                    'triggered_by_name' => $log->triggeredBy?->name ?? 'Jadwal Otomatis',
+                ];
+            })
             ->values()
             ->all();
 
         $resolvedTarget = $this->syncService->resolveTargetPerpustakaan();
         $adminBidangRecipientsCount = count($this->gowaNotifier->parseRecipients($gowa['admin_bidang_phones']));
+        $lastHeartbeat = Cache::get('scheduler:last_heartbeat_at');
 
         return Inertia::render('Superadmin/Inlislite/Index', [
             'inlislite' => $this->settings->forFrontend(),
+            'schedulerStatus' => [
+                'active' => is_string($lastHeartbeat) && $lastHeartbeat !== '',
+                'last_heartbeat_at' => is_string($lastHeartbeat) ? $lastHeartbeat : '',
+            ],
             'gowaReady' => $gowa['base_url'] !== '',
             'gowaPhone' => $gowa['account_phone'],
             'adminBidangRecipientsCount' => $adminBidangRecipientsCount,

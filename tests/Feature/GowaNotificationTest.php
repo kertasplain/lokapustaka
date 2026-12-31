@@ -4,6 +4,7 @@ use App\Models\Perpustakaan;
 use App\Models\PerpustakaanClaimRequest;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Services\GowaNotificationService;
 use App\Services\GowaSettingService;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\WilayahSeeder;
@@ -456,4 +457,23 @@ test('gowa json status endpoint detects single device phone across gowa v8 fallb
         ->assertJsonPath('connected', true)
         ->assertJsonPath('phone', '6285566778899')
         ->assertJsonPath('account_name', 'WA Kantor');
+});
+
+test('gowa http 400 response is summarized as nomor tidak ada di whatsapp', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+    configureGowaEnabled();
+
+    Http::fake([
+        'http://gowa.internal:3000/send/message' => Http::response([
+            'message' => 'recipient is not on WhatsApp: 6285786326451',
+        ], 400),
+    ]);
+
+    $result = app(GowaNotificationService::class)->sendMessage('6285786326451', 'Halo');
+
+    expect($result)->toBe([
+        'ok' => false,
+        'status' => 400,
+        'error' => 'Nomor tidak ada di Whatsapp',
+    ]);
 });

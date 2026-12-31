@@ -51,6 +51,12 @@ return [
 
     'inlislite' => [
         'ssh_host' => env('INLISLITE_SSH_HOST', ''),
+        'db_host' => env('INLISLITE_DB_HOST', ''),
+        'db_port' => env('INLISLITE_DB_PORT', ''),
+        'db_database' => env('INLISLITE_DB_DATABASE', ''),
+        'db_username' => env('INLISLITE_DB_USERNAME', ''),
+        'db_password' => env('INLISLITE_DB_PASSWORD', ''),
+        'mysql_binary' => env('INLISLITE_MYSQL_BINARY', ''),
     ],
 
 ];

@@ -535,14 +535,14 @@ const claimStatusClass = (status) => {
                             <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Kunjungan Hari Ini</div>
                             <div class="mt-1.5 text-2xl font-extrabold text-[#082558] dark:text-white">{{ formatNumber(inlisliteSummary.kunjungan_hari_ini) }}</div>
                             <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                Perorangan: {{ formatNumber(inlisliteSummary.kunjungan_perorangan_hari_ini) }} &middot; Rombongan: {{ formatNumber(inlisliteSummary.kunjungan_rombongan_hari_ini) }}
+                                Anggota: {{ formatNumber(inlisliteSummary.kunjungan_anggota_hari_ini) }} &middot; Non Anggota: {{ formatNumber(inlisliteSummary.kunjungan_non_anggota_hari_ini) }} &middot; Rombongan: {{ formatNumber(inlisliteSummary.kunjungan_rombongan_hari_ini) }}
                             </div>
                         </div>
                         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-4">
                             <div class="text-[11px] font-semibold uppercase tracking-wide text-[#0E9F8B] dark:text-teal-400">Kunjungan Bulan Ini</div>
                             <div class="mt-1.5 text-2xl font-extrabold text-[#0E9F8B] dark:text-teal-300">{{ formatNumber(inlisliteSummary.kunjungan_bulan_ini) }}</div>
                             <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                {{ formatNumber(inlisliteSummary.jumlah_rombongan_bulan_ini) }} rombongan &middot; Tahun ini: {{ formatNumber(inlisliteSummary.kunjungan_tahun_ini) }}
+                                Anggota: {{ formatNumber(inlisliteSummary.kunjungan_anggota_bulan_ini) }} &middot; Non Anggota: {{ formatNumber(inlisliteSummary.kunjungan_non_anggota_bulan_ini) }} &middot; Rombongan: {{ formatNumber(inlisliteSummary.kunjungan_rombongan_bulan_ini) }} ({{ formatNumber(inlisliteSummary.jumlah_rombongan_bulan_ini) }} grup)
                             </div>
                         </div>
                         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-4">

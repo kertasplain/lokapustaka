@@ -14,6 +14,10 @@ const props = defineProps({
         type: Object,
         default: () => ({}),
     },
+    schedulerStatus: {
+        type: Object,
+        default: () => ({ active: false, last_heartbeat_at: '' }),
+    },
     gowaReady: {
         type: Boolean,
         default: false,
@@ -54,8 +58,10 @@ const dailyReportPlaceholders = [
     { key: '{nama_instansi}', desc: 'Nama instansi' },
     { key: '{tanggal}', desc: 'Tanggal laporan (dd/mm/yyyy)' },
     { key: '{jam_laporan}', desc: 'Jam kirim laporan (WIB)' },
-    { key: '{kunjungan_hari_ini}', desc: 'Total kunjungan perorangan + rombongan' },
-    { key: '{kunjungan_perorangan_hari_ini}', desc: 'Kunjungan perorangan' },
+    { key: '{kunjungan_hari_ini}', desc: 'Total kunjungan anggota + non anggota + rombongan' },
+    { key: '{kunjungan_anggota_hari_ini}', desc: 'Kunjungan anggota' },
+    { key: '{kunjungan_non_anggota_hari_ini}', desc: 'Kunjungan non anggota' },
+    { key: '{kunjungan_perorangan_hari_ini}', desc: 'Kunjungan perorangan (anggota + non anggota)' },
     { key: '{kunjungan_rombongan_hari_ini}', desc: 'Total orang rombongan' },
     { key: '{jumlah_rombongan_hari_ini}', desc: 'Jumlah grup rombongan' },
     { key: '{peminjaman_hari_ini}', desc: 'Jumlah buku dipinjam hari ini' },
@@ -66,7 +72,7 @@ const dailyReportPlaceholders = [
 
 const form = useForm({
     inlislite_enabled: Boolean(props.inlislite?.inlislite_enabled),
-    inlislite_send_time: props.inlislite?.inlislite_send_time ?? '08:00',
+    inlislite_send_time: props.inlislite?.inlislite_send_time ?? '07:30',
     inlislite_days_before: props.inlislite?.inlislite_days_before ?? 1,
     inlislite_ssh_host: '',
     inlislite_ssh_port: props.inlislite?.inlislite_ssh_port ?? 22,
@@ -90,7 +96,7 @@ const form = useForm({
     inlislite_target_perpustakaan_id: props.targetPerpustakaan?.id ?? props.inlislite?.inlislite_target_perpustakaan_id ?? '',
     inlislite_sync_months: props.inlislite?.inlislite_sync_months ?? 12,
     inlislite_daily_report_enabled: Boolean(props.inlislite?.inlislite_daily_report_enabled ?? true),
-    inlislite_daily_report_time: props.inlislite?.inlislite_daily_report_time ?? '16:00',
+    inlislite_daily_report_time: props.inlislite?.inlislite_daily_report_time ?? '15:30',
     inlislite_daily_report_template: props.inlislite?.inlislite_daily_report_template ?? props.inlislite?.default_daily_report_template ?? '',
 });
 
@@ -302,6 +308,16 @@ const sendNow = () => {
                     >
                         {{ inlislite.is_configured ? 'SSH Siap' : 'Konfigurasi Belum Lengkap' }}
                     </span>
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset"
+                        :title="schedulerStatus.active ? `Detak terakhir: ${schedulerStatus.last_heartbeat_at} WIB` : 'Jalankan php artisan schedule:work atau cron schedule:run'"
+                        :class="schedulerStatus.active
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20'
+                            : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-rose-600/20'"
+                    >
+                        <span class="size-2 rounded-full" :class="schedulerStatus.active ? 'bg-emerald-500' : 'bg-rose-500'" />
+                        {{ schedulerStatus.active ? 'Scheduler Aktif' : 'Scheduler Belum Jalan' }}
+                    </span>
                 </div>
             </div>
         </template>
@@ -314,6 +330,13 @@ const sendNow = () => {
 
                 <div v-if="$page.props.flash?.error" class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-4 text-sm text-rose-800 dark:text-rose-200">
                     {{ $page.props.flash.error }}
+                </div>
+
+                <div
+                    v-if="!schedulerStatus.active && (inlislite.inlislite_sync_enabled || inlislite.inlislite_enabled || inlislite.inlislite_daily_report_enabled)"
+                    class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-4 text-sm text-rose-800 dark:text-rose-200"
+                >
+                    <strong>Scheduler Laravel belum berjalan.</strong> Sinkronisasi otomatis 30 menit, pengingat H-1, dan laporan harian tidak akan dieksekusi otomatis sampai <code>php artisan schedule:work</code> (atau cron <code>php artisan schedule:run</code> tiap menit) dijalankan di server.
                 </div>
 
                 <div
@@ -382,7 +405,7 @@ const sendNow = () => {
                                 <div class="text-xs">
                                     <div class="font-bold text-[#082558] dark:text-teal-100">Aktifkan Sinkronisasi Otomatis Data DINAS PERPUSTAKAAN DAN KEARSIPAN KABUPATEN MAGELANG</div>
                                     <div class="text-slate-600 dark:text-slate-400 mt-0.5">
-                                        Menarik data pengunjung, koleksi judul/eksemplar/digital, anggota, dan rekap bulanan dari INLISLite v3.3 setiap hari pada jam kirim WIB.
+                                        Menarik data pengunjung, koleksi judul/eksemplar/digital, anggota, dan rekap bulanan dari INLISLite v3.3 secara otomatis <strong>setiap interval 30 menit</strong> (menit :00 dan :30 WIB).
                                     </div>
                                 </div>
                             </label>
@@ -605,9 +628,22 @@ const sendNow = () => {
 
                             <!-- Database MySQL INLISLite v3.3 -->
                             <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                    Database MySQL / MariaDB INLISLite v3.3 (Di Server SSH)
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        Database MySQL / MariaDB INLISLite v3.3 (Di Server SSH)
+                                    </div>
+                                    <span
+                                        class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset"
+                                        :class="inlislite.db_config_in_env
+                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20'
+                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 ring-slate-500/20'"
+                                    >
+                                        Disimpan di .env
+                                    </span>
                                 </div>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Seluruh pengaturan database disimpan di file <code>.env</code> (<code>INLISLITE_DB_HOST</code>, <code>INLISLITE_DB_PORT</code>, <code>INLISLITE_DB_DATABASE</code>, <code>INLISLITE_DB_USERNAME</code>, <code>INLISLITE_DB_PASSWORD</code>, <code>INLISLITE_MYSQL_BINARY</code>), bukan di tabel database aplikasi.
+                                </p>
                                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <div class="md:col-span-2">
                                         <InputLabel for="inlislite_db_host" value="Host Database" />
@@ -676,7 +712,7 @@ const sendNow = () => {
                                             autocomplete="new-password"
                                         />
                                         <div v-if="inlislite.has_db_password" class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">Password DB tersimpan terenkripsi.</span>
+                                            <span class="text-emerald-600 dark:text-emerald-400 font-medium">Password DB tersimpan di .env (INLISLITE_DB_PASSWORD).</span>
                                             <label class="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400 cursor-pointer">
                                                 <input v-model="form.clear_db_password" type="checkbox" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
                                                 <span>Hapus password</span>
@@ -765,10 +801,10 @@ const sendNow = () => {
                         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
                             <div>
                                 <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                                    Laporan Harian ke Admin Bidang ({{ form.inlislite_daily_report_time || '16:00' }} WIB)
+                                    Laporan Harian ke Admin Bidang ({{ form.inlislite_daily_report_time || '15:30' }} WIB)
                                 </h3>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">
-                                    Kirim ringkasan kunjungan hari ini (perorangan + rombongan), peminjaman hari ini, dan jumlah pendaftar ke Admin Bidang via GOWA ({{ adminBidangRecipientsCount }} penerima terdaftar).
+                                    Kirim ringkasan kunjungan hari ini (anggota + non anggota + rombongan), peminjaman hari ini, dan jumlah pendaftar ke Admin Bidang via GOWA ({{ adminBidangRecipientsCount }} penerima terdaftar).
                                     <span v-if="inlislite.daily_report_last_sent_at" class="ms-1 font-semibold text-emerald-700 dark:text-emerald-400">
                                         Terakhir dikirim: {{ inlislite.daily_report_last_sent_at }} WIB
                                     </span>
@@ -799,7 +835,7 @@ const sendNow = () => {
                                 <div class="text-xs">
                                     <div class="font-bold text-[#082558] dark:text-indigo-100">Aktifkan Pengiriman Laporan Harian Otomatis ke Admin Bidang</div>
                                     <div class="text-slate-600 dark:text-slate-400 mt-0.5">
-                                        Berjalan otomatis setiap hari pukul <strong>{{ form.inlislite_daily_report_time || '16:00' }} WIB</strong> ke seluruh nomor WhatsApp / grup Admin Bidang di menu <strong>Notifikasi WhatsApp (GOWA)</strong> (jeda 5 detik antar nomor berbeda).
+                                        Berjalan otomatis setiap hari pukul <strong>{{ form.inlislite_daily_report_time || '15:30' }} WIB</strong> ke seluruh nomor WhatsApp / grup Admin Bidang di menu <strong>Notifikasi WhatsApp (GOWA)</strong> (dikirim langsung <strong>tanpa jeda</strong>).
                                     </div>
                                 </div>
                             </label>
@@ -918,21 +954,30 @@ const sendNow = () => {
                                 <div class="rounded-xl border border-teal-200 dark:border-teal-800/60 bg-teal-50/50 dark:bg-teal-950/30 p-3.5">
                                     <div class="text-teal-700 dark:text-teal-300">Kunjungan Hari Ini</div>
                                     <div class="mt-1 text-xl font-extrabold text-teal-800 dark:text-teal-200">{{ formatNumber(syncSummary.kunjungan_hari_ini) }}</div>
-                                    <div v-if="syncSummary.kunjungan_perorangan_hari_ini !== undefined || syncSummary.kunjungan_rombongan_hari_ini !== undefined" class="mt-1 text-[10px] text-teal-700/80 dark:text-teal-300/80">
+                                    <div v-if="syncSummary.kunjungan_anggota_hari_ini !== undefined || syncSummary.kunjungan_non_anggota_hari_ini !== undefined" class="mt-1 text-[10px] text-teal-700/80 dark:text-teal-300/80">
+                                        Anggota: {{ formatNumber(syncSummary.kunjungan_anggota_hari_ini) }} &middot; Non Anggota: {{ formatNumber(syncSummary.kunjungan_non_anggota_hari_ini) }} &middot; Rombongan: {{ formatNumber(syncSummary.kunjungan_rombongan_hari_ini) }}
+                                    </div>
+                                    <div v-else-if="syncSummary.kunjungan_perorangan_hari_ini !== undefined || syncSummary.kunjungan_rombongan_hari_ini !== undefined" class="mt-1 text-[10px] text-teal-700/80 dark:text-teal-300/80">
                                         Perorangan: {{ formatNumber(syncSummary.kunjungan_perorangan_hari_ini) }} &middot; Rombongan: {{ formatNumber(syncSummary.kunjungan_rombongan_hari_ini) }}
                                     </div>
                                 </div>
                                 <div class="rounded-xl border border-teal-200 dark:border-teal-800/60 bg-teal-50/50 dark:bg-teal-950/30 p-3.5">
                                     <div class="text-teal-700 dark:text-teal-300">Kunjungan Bulan Ini</div>
                                     <div class="mt-1 text-xl font-extrabold text-teal-800 dark:text-teal-200">{{ formatNumber(syncSummary.kunjungan_bulan_ini) }}</div>
-                                    <div v-if="syncSummary.kunjungan_perorangan_bulan_ini !== undefined || syncSummary.kunjungan_rombongan_bulan_ini !== undefined" class="mt-1 text-[10px] text-teal-700/80 dark:text-teal-300/80">
+                                    <div v-if="syncSummary.kunjungan_anggota_bulan_ini !== undefined || syncSummary.kunjungan_non_anggota_bulan_ini !== undefined" class="mt-1 text-[10px] text-teal-700/80 dark:text-teal-300/80">
+                                        Anggota: {{ formatNumber(syncSummary.kunjungan_anggota_bulan_ini) }} &middot; Non Anggota: {{ formatNumber(syncSummary.kunjungan_non_anggota_bulan_ini) }} &middot; Rombongan: {{ formatNumber(syncSummary.kunjungan_rombongan_bulan_ini) }}
+                                    </div>
+                                    <div v-else-if="syncSummary.kunjungan_perorangan_bulan_ini !== undefined || syncSummary.kunjungan_rombongan_bulan_ini !== undefined" class="mt-1 text-[10px] text-teal-700/80 dark:text-teal-300/80">
                                         Perorangan: {{ formatNumber(syncSummary.kunjungan_perorangan_bulan_ini) }} &middot; Rombongan: {{ formatNumber(syncSummary.kunjungan_rombongan_bulan_ini) }}
                                     </div>
                                 </div>
                                 <div class="rounded-xl border border-teal-200 dark:border-teal-800/60 bg-teal-50/50 dark:bg-teal-950/30 p-3.5">
                                     <div class="text-teal-700 dark:text-teal-300">Kunjungan Tahun Ini</div>
                                     <div class="mt-1 text-xl font-extrabold text-teal-800 dark:text-teal-200">{{ formatNumber(syncSummary.kunjungan_tahun_ini) }}</div>
-                                    <div v-if="syncSummary.kunjungan_perorangan_tahun_ini !== undefined || syncSummary.kunjungan_rombongan_tahun_ini !== undefined" class="mt-1 text-[10px] text-teal-700/80 dark:text-teal-300/80">
+                                    <div v-if="syncSummary.kunjungan_anggota_tahun_ini !== undefined || syncSummary.kunjungan_non_anggota_tahun_ini !== undefined" class="mt-1 text-[10px] text-teal-700/80 dark:text-teal-300/80">
+                                        Anggota: {{ formatNumber(syncSummary.kunjungan_anggota_tahun_ini) }} &middot; Non Anggota: {{ formatNumber(syncSummary.kunjungan_non_anggota_tahun_ini) }} &middot; Rombongan: {{ formatNumber(syncSummary.kunjungan_rombongan_tahun_ini) }}
+                                    </div>
+                                    <div v-else-if="syncSummary.kunjungan_perorangan_tahun_ini !== undefined || syncSummary.kunjungan_rombongan_tahun_ini !== undefined" class="mt-1 text-[10px] text-teal-700/80 dark:text-teal-300/80">
                                         Perorangan: {{ formatNumber(syncSummary.kunjungan_perorangan_tahun_ini) }} &middot; Rombongan: {{ formatNumber(syncSummary.kunjungan_rombongan_tahun_ini) }}
                                     </div>
                                 </div>
@@ -999,7 +1044,7 @@ const sendNow = () => {
                         </label>
 
                         <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                            Untuk menjaga keamanan akun WhatsApp, pengiriman ke setiap nomor WhatsApp berbeda otomatis diberi jeda <strong>5 detik</strong>.
+                            Pengingat pengembalian otomatis dimulai pukul <strong>{{ form.inlislite_send_time || '07:30' }} WIB</strong> dengan jeda <strong>10 detik</strong> tiap nomor anggota untuk menjaga keamanan akun WhatsApp.
                         </p>
 
                         <div v-if="previewError" class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-3 text-xs text-rose-800 dark:text-rose-200">

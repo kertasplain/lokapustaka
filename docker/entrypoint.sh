@@ -36,6 +36,14 @@ if [ "${ENABLE_QUEUE_WORKER:-true}" = "false" ] || [ "${QUEUE_CONNECTION:-sync}"
     fi
 fi
 
+# Nonaktifkan scheduler internal bila container scheduler dipisah
+if [ "${ENABLE_SCHEDULER:-true}" = "false" ]; then
+    if [ -f /etc/supervisor/conf.d/scheduler.conf ]; then
+        echo "[entrypoint] Menonaktifkan scheduler internal (ENABLE_SCHEDULER=${ENABLE_SCHEDULER:-true})."
+        rm -f /etc/supervisor/conf.d/scheduler.conf
+    fi
+fi
+
 if [ -n "${APP_KEY:-}" ]; then
     echo "[entrypoint] Membuat storage link dan cache Laravel..."
     php artisan storage:link --force || true

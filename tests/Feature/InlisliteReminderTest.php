@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\WilayahSeeder;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -21,7 +22,15 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function (): void {
     $this->tempEnvPath = tempnam(sys_get_temp_dir(), 'sitemo_env_');
     file_put_contents($this->tempEnvPath, "APP_NAME=SITEMO\n");
-    config()->set('services.inlislite.ssh_host', '');
+    config()->set('services.inlislite', [
+        'ssh_host' => '',
+        'db_host' => '',
+        'db_port' => '',
+        'db_database' => '',
+        'db_username' => '',
+        'db_password' => '',
+        'mysql_binary' => '',
+    ]);
     $this->app->singleton(EnvFileService::class, fn (): EnvFileService => new EnvFileService($this->tempEnvPath));
 });
 
@@ -96,15 +105,31 @@ test('only superadmin can access inlislite settings and secrets are encrypted an
         ])
         ->assertRedirect(route('superadmin.inlislite.edit'));
 
-    // SSH host disimpan ke .env, dikosongkan dari site_settings, dan tidak pernah dikembalikan ke frontend
+    // SSH host dan seluruh kredensial DB INLISLite disimpan ke .env, dikosongkan dari site_settings
     $envService = app(EnvFileService::class);
     expect($envService->get('INLISLITE_SSH_HOST'))->toBe('10.10.10.5');
-    expect((string) SiteSetting::where('key', 'inlislite_ssh_host')->value('value'))->toBe('');
+    expect($envService->get('INLISLITE_DB_HOST'))->toBe('127.0.0.1');
+    expect($envService->get('INLISLITE_DB_PORT'))->toBe('3306');
+    expect($envService->get('INLISLITE_DB_DATABASE'))->toBe('inlislite_v3');
+    expect($envService->get('INLISLITE_DB_USERNAME'))->toBe('inlis_ro');
+    expect($envService->get('INLISLITE_DB_PASSWORD'))->toBe('PassDbRahasia');
+    expect($envService->get('INLISLITE_MYSQL_BINARY'))->toBe('mysql');
 
-    // Secret tersimpan terenkripsi di database
+    foreach ([
+        'inlislite_ssh_host',
+        'inlislite_db_host',
+        'inlislite_db_port',
+        'inlislite_db_database',
+        'inlislite_db_username',
+        'inlislite_db_password',
+        'inlislite_mysql_binary',
+    ] as $key) {
+        expect((string) SiteSetting::where('key', $key)->value('value'))->toBe('');
+    }
+
+    // Secret SSH tersimpan terenkripsi di database
     expect(Crypt::decryptString(SiteSetting::where('key', 'inlislite_ssh_password')->value('value')))->toBe('PassSshRahasia');
     expect(Crypt::decryptString(SiteSetting::where('key', 'inlislite_ssh_private_key')->value('value')))->toBe('PRIVATE-KEY-CONTENT');
-    expect(Crypt::decryptString(SiteSetting::where('key', 'inlislite_db_password')->value('value')))->toBe('PassDbRahasia');
 
     // Secret & IP SSH tidak dikembalikan ke props Superadmin
     $this->actingAs($superadmin, 'sanctum')
@@ -115,6 +140,7 @@ test('only superadmin can access inlislite settings and secrets are encrypted an
             ->where('inlislite.inlislite_enabled', true)
             ->where('inlislite.has_ssh_host', true)
             ->where('inlislite.ssh_host_in_env', true)
+            ->where('inlislite.db_config_in_env', true)
             ->where('inlislite.has_ssh_password', true)
             ->where('inlislite.has_ssh_private_key', true)
             ->where('inlislite.has_db_password', true)
@@ -124,7 +150,8 @@ test('only superadmin can access inlislite settings and secrets are encrypted an
             ->missing('inlislite.inlislite_db_password')
         );
 
-    // Menyimpan ulang tanpa mengisi inlislite_ssh_host tidak menghapus nilai di .env
+    // Menyimpan ulang tanpa mengisi inlislite_ssh_host tidak menghapus nilai di .env,
+    // dan mengirim nilai baru lewat form web tidak menimpa INLISLITE_SSH_HOST di .env.
     $this->actingAs($superadmin, 'sanctum')
         ->put(route('superadmin.inlislite.update'), [
             'inlislite_enabled' => true,
@@ -144,10 +171,67 @@ test('only superadmin can access inlislite settings and secrets are encrypted an
 
     expect($envService->get('INLISLITE_SSH_HOST'))->toBe('10.10.10.5');
 
+    $this->actingAs($superadmin, 'sanctum')
+        ->put(route('superadmin.inlislite.update'), [
+            'inlislite_enabled' => true,
+            'inlislite_send_time' => '09:00',
+            'inlislite_days_before' => 1,
+            'inlislite_ssh_host' => '99.99.99.99',
+            'inlislite_ssh_port' => 2222,
+            'inlislite_ssh_username' => 'perpus',
+            'inlislite_ssh_auth_type' => 'key',
+            'inlislite_db_host' => '127.0.0.1',
+            'inlislite_db_port' => 3306,
+            'inlislite_db_database' => 'inlislite_v3',
+            'inlislite_db_username' => 'inlis_ro',
+            'inlislite_mysql_binary' => 'mysql',
+        ])
+        ->assertRedirect(route('superadmin.inlislite.edit'));
+
+    expect($envService->get('INLISLITE_SSH_HOST'))->toBe('10.10.10.5');
+    expect((string) SiteSetting::where('key', 'inlislite_ssh_host')->value('value'))->toBe('');
+
     // Mengedit langsung file .env terbaca oleh InlisliteSettingService
-    file_put_contents($this->tempEnvPath, "APP_NAME=SITEMO\nINLISLITE_SSH_HOST=10.20.30.40\n");
+    file_put_contents($this->tempEnvPath, implode("\n", [
+        'APP_NAME=SITEMO',
+        'INLISLITE_SSH_HOST=10.20.30.40',
+        'INLISLITE_DB_HOST=10.20.30.41',
+        'INLISLITE_DB_PORT=3307',
+        'INLISLITE_DB_DATABASE=inlis_env',
+        'INLISLITE_DB_USERNAME=env_reader',
+        'INLISLITE_DB_PASSWORD=EnvPassword123',
+        'INLISLITE_MYSQL_BINARY=/usr/bin/mariadb',
+    ])."\n");
     app(InlisliteSettingService::class)->forget();
-    expect(app(InlisliteSettingService::class)->config()['ssh_host'])->toBe('10.20.30.40');
+    $envCfg = app(InlisliteSettingService::class)->config();
+    expect($envCfg['ssh_host'])->toBe('10.20.30.40');
+    expect($envCfg['db_host'])->toBe('10.20.30.41');
+    expect($envCfg['db_port'])->toBe(3307);
+    expect($envCfg['db_database'])->toBe('inlis_env');
+    expect($envCfg['db_username'])->toBe('env_reader');
+    expect($envCfg['db_password'])->toBe('EnvPassword123');
+    expect($envCfg['mysql_binary'])->toBe('/usr/bin/mariadb');
+
+    // Hapus password DB lewat form mengosongkan INLISLITE_DB_PASSWORD di .env
+    $this->actingAs($superadmin, 'sanctum')
+        ->put(route('superadmin.inlislite.update'), [
+            'inlislite_enabled' => true,
+            'inlislite_send_time' => '09:00',
+            'inlislite_days_before' => 1,
+            'inlislite_ssh_port' => 2222,
+            'inlislite_ssh_username' => 'perpus',
+            'inlislite_ssh_auth_type' => 'key',
+            'inlislite_db_host' => '10.20.30.41',
+            'inlislite_db_port' => 3307,
+            'inlislite_db_database' => 'inlis_env',
+            'inlislite_db_username' => 'env_reader',
+            'clear_db_password' => true,
+            'inlislite_mysql_binary' => '/usr/bin/mariadb',
+        ])
+        ->assertRedirect(route('superadmin.inlislite.edit'));
+
+    expect($envService->get('INLISLITE_DB_PASSWORD'))->toBe('');
+    expect(app(InlisliteSettingService::class)->config()['db_password'])->toBe('');
 
     // Secret tidak bocor ke halaman publik
     $this->get('/')
@@ -335,12 +419,16 @@ test('superadmin can sync library metrics and monthly visits from inlislite v3.3
         "eksemplar_buku\t48900",
         "koleksi_digital\t315",
         "total_anggota\t16250",
-        "kunjungan_perorangan_hari_ini\t120",
+        "kunjungan_anggota_hari_ini\t45",
+        "kunjungan_non_anggota_hari_ini\t75",
         "kunjungan_rombongan_hari_ini\t25",
-        "kunjungan_perorangan_bulan_ini\t2400",
+        "jumlah_rombongan_hari_ini\t1",
+        "kunjungan_anggota_bulan_ini\t900",
+        "kunjungan_non_anggota_bulan_ini\t1500",
         "kunjungan_rombongan_bulan_ini\t440",
         "jumlah_rombongan_bulan_ini\t12",
-        "kunjungan_perorangan_tahun_ini\t27000",
+        "kunjungan_anggota_tahun_ini\t10000",
+        "kunjungan_non_anggota_tahun_ini\t17000",
         "kunjungan_rombongan_tahun_ini\t4200",
         "anggota_baru_bulan_ini\t98",
         "peminjaman_aktif\t412",
@@ -350,10 +438,12 @@ test('superadmin can sync library metrics and monthly visits from inlislite v3.3
     ]);
 
     $monthlyTsv = implode("\n", [
-        "visit\t{$prevMonth->year}\t{$prevMonth->month}\t2200",
+        "member_visit\t{$prevMonth->year}\t{$prevMonth->month}\t800",
+        "non_member_visit\t{$prevMonth->year}\t{$prevMonth->month}\t1400",
         "group_visit\t{$prevMonth->year}\t{$prevMonth->month}\t410",
         "member\t{$prevMonth->year}\t{$prevMonth->month}\t84",
-        "visit\t{$now->year}\t{$now->month}\t2400",
+        "member_visit\t{$now->year}\t{$now->month}\t900",
+        "non_member_visit\t{$now->year}\t{$now->month}\t1500",
         "group_visit\t{$now->year}\t{$now->month}\t440",
         "member\t{$now->year}\t{$now->month}\t98",
     ]);
@@ -361,7 +451,7 @@ test('superadmin can sync library metrics and monthly visits from inlislite v3.3
     $mockSsh = Mockery::mock(InlisliteSshClient::class);
     $mockSsh->shouldReceive('execute')
         ->once()
-        ->withArgs(fn (array $cfg, string $cmd): bool => str_contains($cmd, 'catalogs') && str_contains($cmd, 'groupguesses') && str_contains($cmd, 'CountPersonel') && ! str_contains($cmd, "= ''"))
+        ->withArgs(fn (array $cfg, string $cmd): bool => str_contains($cmd, 'catalogs') && str_contains($cmd, "NULLIF(TRIM(NoAnggota), '')") && str_contains($cmd, 'groupguesses') && str_contains($cmd, 'CountPersonel') && ! str_contains($cmd, "= ''"))
         ->andReturn([
             'ok' => true,
             'exit_code' => 0,
@@ -371,7 +461,7 @@ test('superadmin can sync library metrics and monthly visits from inlislite v3.3
         ]);
     $mockSsh->shouldReceive('execute')
         ->once()
-        ->withArgs(fn (array $cfg, string $cmd): bool => str_contains($cmd, 'memberguesses') && str_contains($cmd, 'groupguesses') && ! str_contains($cmd, "= ''"))
+        ->withArgs(fn (array $cfg, string $cmd): bool => str_contains($cmd, 'memberguesses') && str_contains($cmd, "NULLIF(TRIM(NoAnggota), '')") && str_contains($cmd, 'groupguesses') && ! str_contains($cmd, "= ''"))
         ->andReturn([
             'ok' => true,
             'exit_code' => 0,
@@ -417,10 +507,18 @@ test('superadmin can sync library metrics and monthly visits from inlislite v3.3
         ->assertInertia(fn (Assert $page) => $page
             ->where('inlislite.last_sync_summary.judul_buku', 25123)
             ->where('inlislite.last_sync_summary.kunjungan_hari_ini', 145)
+            ->where('inlislite.last_sync_summary.kunjungan_anggota_hari_ini', 45)
+            ->where('inlislite.last_sync_summary.kunjungan_non_anggota_hari_ini', 75)
+            ->where('inlislite.last_sync_summary.kunjungan_rombongan_hari_ini', 25)
             ->where('inlislite.last_sync_summary.kunjungan_bulan_ini', 2840)
+            ->where('inlislite.last_sync_summary.kunjungan_anggota_bulan_ini', 900)
+            ->where('inlislite.last_sync_summary.kunjungan_non_anggota_bulan_ini', 1500)
             ->where('inlislite.last_sync_summary.kunjungan_perorangan_bulan_ini', 2400)
             ->where('inlislite.last_sync_summary.kunjungan_rombongan_bulan_ini', 440)
             ->where('inlislite.last_sync_summary.kunjungan_tahun_ini', 31200)
+            ->where('inlislite.last_sync_summary.kunjungan_anggota_tahun_ini', 10000)
+            ->where('inlislite.last_sync_summary.kunjungan_non_anggota_tahun_ini', 17000)
+            ->where('inlislite.last_sync_summary.kunjungan_rombongan_tahun_ini', 4200)
             ->where('inlislite.last_sync_summary.peminjaman_aktif', 412)
         );
 
@@ -453,7 +551,7 @@ test('artisan command inlislite sync library data works properly', function () {
     expect(Perpustakaan::where('npp', '3308083E1019857')->firstOrFail()->jumlah_judul_buku)->toBe(1000);
 });
 
-test('sending inlislite reminders waits 5 seconds between different whatsapp numbers and skips delay for invalid phones', function () {
+test('sending inlislite reminders waits 10 seconds per member number and skips delay for invalid phones', function () {
     $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
     $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
 
@@ -489,11 +587,11 @@ test('sending inlislite reminders waits 5 seconds between different whatsapp num
 
     Http::assertSentCount(2);
     Sleep::assertSequence([
-        Sleep::for(5)->seconds(),
+        Sleep::for(10)->seconds(),
     ]);
 });
 
-test('daily report at 16:00 wib sends today visits loans and registrations to admin bidang with 5s delay and idempotency', function () {
+test('daily report at 15:30 wib sends today visits loans and registrations to admin bidang without delay and with idempotency', function () {
     $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
 
     $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
@@ -524,7 +622,8 @@ test('daily report at 16:00 wib sends today visits loans and registrations to ad
     User::factory()->mitra()->create(['email' => 'mitra.baru2@example.com']);
 
     $dailyTsv = implode("\n", [
-        "kunjungan_perorangan_hari_ini\t85",
+        "kunjungan_anggota_hari_ini\t20",
+        "kunjungan_non_anggota_hari_ini\t65",
         "kunjungan_rombongan_hari_ini\t40",
         "jumlah_rombongan_hari_ini\t2",
         "peminjaman_hari_ini\t33",
@@ -535,7 +634,7 @@ test('daily report at 16:00 wib sends today visits loans and registrations to ad
     $mockSsh = Mockery::mock(InlisliteSshClient::class);
     $mockSsh->shouldReceive('execute')
         ->once()
-        ->withArgs(fn (array $cfg, string $cmd): bool => str_contains($cmd, 'memberguesses') && str_contains($cmd, 'groupguesses') && str_contains($cmd, 'collectionloanitems') && str_contains($cmd, 'members') && ! str_contains($cmd, "= ''"))
+        ->withArgs(fn (array $cfg, string $cmd): bool => str_contains($cmd, 'memberguesses') && str_contains($cmd, "NULLIF(TRIM(NoAnggota), '')") && str_contains($cmd, 'groupguesses') && str_contains($cmd, 'collectionloanitems') && str_contains($cmd, 'members') && ! str_contains($cmd, "= ''"))
         ->andReturn([
             'ok' => true,
             'exit_code' => 0,
@@ -549,32 +648,122 @@ test('daily report at 16:00 wib sends today visits loans and registrations to ad
         'http://gowa.internal:3000/send/message' => Http::response(['code' => 'SUCCESS'], 200),
     ]);
 
-    // 1. Pukul 15:59 WIB -> tidak mengirim
-    Carbon::setTestNow(Carbon::create(2026, 12, 30, 15, 59, 0, 'Asia/Jakarta'));
+    // 1. Pukul 15:29 WIB -> tidak mengirim
+    Carbon::setTestNow(Carbon::create(2026, 12, 30, 15, 29, 0, 'Asia/Jakarta'));
     $this->artisan('inlislite:send-daily-report', ['--scheduled' => true])->assertSuccessful();
     Http::assertSentCount(0);
 
-    // 2. Pukul 16:00 WIB -> mengirim ke 2 penerima Admin Bidang dengan jeda 5 detik
-    Carbon::setTestNow(Carbon::create(2026, 12, 30, 16, 0, 0, 'Asia/Jakarta'));
+    // 2. Pukul 15:30 WIB -> mengirim ke 2 penerima Admin Bidang tanpa jeda
+    Carbon::setTestNow(Carbon::create(2026, 12, 30, 15, 30, 0, 'Asia/Jakarta'));
     $this->artisan('inlislite:send-daily-report', ['--scheduled' => true])->assertSuccessful();
 
     Http::assertSentCount(2);
-    Sleep::assertSequence([
-        Sleep::for(5)->seconds(),
-    ]);
+    Sleep::assertNeverSlept();
     Http::assertSent(fn (Request $request) => $request['phone'] === '6281234567890'
         && str_contains($request['message'], '30/12/2026')
         && str_contains($request['message'], '125 orang')
-        && str_contains($request['message'], 'Perorangan: 85 orang')
+        && str_contains($request['message'], 'Anggota: 20 orang')
+        && str_contains($request['message'], 'Non Anggota: 65 orang')
         && str_contains($request['message'], 'Rombongan: 40 orang (2 rombongan)')
         && str_contains($request['message'], '33 buku (19 peminjam)')
         && str_contains($request['message'], 'Anggota Baru INLISLite: 7 orang')
         && str_contains($request['message'], 'Akun Mitra SITEMO: 2 akun'));
     Http::assertSent(fn (Request $request) => $request['phone'] === '120363021234567890@g.us');
 
-    // 3. Dipanggil lagi pukul 16:00 WIB pada tanggal yang sama -> idempoten (tidak kirim ganda)
+    // 3. Dipanggil lagi pukul 15:30 WIB pada tanggal yang sama -> idempoten (tidak kirim ganda)
     $this->artisan('inlislite:send-daily-report', ['--scheduled' => true])->assertSuccessful();
     Http::assertSentCount(2);
 
     Carbon::setTestNow();
+});
+
+test('scheduled inlislite sync runs every 30 minutes when enabled', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+    configureInlislite();
+
+    Perpustakaan::factory()->verified()->create([
+        'npp' => '3308083E1019857',
+        'nama' => 'DINAS PERPUSTAKAAN DAN KEARSIPAN KABUPATEN MAGELANG',
+        'jenis_perpustakaan' => 'umum',
+    ]);
+
+    $mockSsh = Mockery::mock(InlisliteSshClient::class);
+    $mockSsh->shouldReceive('execute')->times(4)->andReturn(
+        ['ok' => true, 'exit_code' => 0, 'stdout' => "judul_buku\t1000\neksemplar_buku\t2000\n", 'stderr' => '', 'error' => null],
+        ['ok' => true, 'exit_code' => 0, 'stdout' => '', 'stderr' => '', 'error' => null],
+        ['ok' => true, 'exit_code' => 0, 'stdout' => "judul_buku\t1005\neksemplar_buku\t2010\n", 'stderr' => '', 'error' => null],
+        ['ok' => true, 'exit_code' => 0, 'stdout' => '', 'stderr' => '', 'error' => null],
+    );
+    $this->app->instance(InlisliteSshClient::class, $mockSsh);
+
+    // sync_enabled = false -> dilewati walau menit :00
+    app(InlisliteSettingService::class)->update([
+        'inlislite_sync_enabled' => false,
+        'inlislite_ssh_username' => 'inlislite',
+        'inlislite_db_database' => 'inlislite_v3',
+        'inlislite_db_username' => 'readonly',
+    ]);
+    Carbon::setTestNow(Carbon::create(2026, 12, 30, 10, 0, 0, 'Asia/Jakarta'));
+    $this->artisan('inlislite:sync-library-data', ['--scheduled' => true])->assertSuccessful();
+
+    // sync_enabled = true tapi menit :15 -> dilewati
+    app(InlisliteSettingService::class)->update([
+        'inlislite_sync_enabled' => true,
+        'inlislite_ssh_username' => 'inlislite',
+        'inlislite_db_database' => 'inlislite_v3',
+        'inlislite_db_username' => 'readonly',
+    ]);
+    Carbon::setTestNow(Carbon::create(2026, 12, 30, 10, 15, 0, 'Asia/Jakarta'));
+    $this->artisan('inlislite:sync-library-data', ['--scheduled' => true])->assertSuccessful();
+
+    // Menit :00 -> jalan
+    Carbon::setTestNow(Carbon::create(2026, 12, 30, 10, 0, 0, 'Asia/Jakarta'));
+    $this->artisan('inlislite:sync-library-data', ['--scheduled' => true])->assertSuccessful();
+    expect(Perpustakaan::where('npp', '3308083E1019857')->firstOrFail()->jumlah_judul_buku)->toBe(1000);
+
+    // Menit :30 -> jalan
+    Carbon::setTestNow(Carbon::create(2026, 12, 30, 10, 30, 0, 'Asia/Jakarta'));
+    $this->artisan('inlislite:sync-library-data', ['--scheduled' => true])->assertSuccessful();
+    expect(Perpustakaan::where('npp', '3308083E1019857')->firstOrFail()->jumlah_judul_buku)->toBe(1005);
+
+    Carbon::setTestNow();
+});
+
+test('scheduler heartbeat is recorded by schedule:run and exposed in inlislite settings page', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+    $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
+
+    app(InlisliteSettingService::class)->update([
+        'inlislite_enabled' => false,
+        'inlislite_send_time' => '07:30',
+        'inlislite_days_before' => 1,
+        'inlislite_ssh_port' => 22,
+        'inlislite_ssh_auth_type' => 'password',
+        'inlislite_db_port' => 3306,
+        'inlislite_sync_enabled' => false,
+        'inlislite_daily_report_enabled' => false,
+    ]);
+
+    Cache::forget('scheduler:last_heartbeat_at');
+
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('superadmin.inlislite.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('schedulerStatus.active', false)
+            ->where('schedulerStatus.last_heartbeat_at', '')
+        );
+
+    $this->artisan('schedule:run')->assertSuccessful();
+
+    $heartbeat = Cache::get('scheduler:last_heartbeat_at');
+    expect($heartbeat)->toBeString()->not->toBe('');
+
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('superadmin.inlislite.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('schedulerStatus.active', true)
+            ->where('schedulerStatus.last_heartbeat_at', $heartbeat)
+        );
 });

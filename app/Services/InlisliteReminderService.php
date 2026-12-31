@@ -10,6 +10,8 @@ use Illuminate\Support\Sleep;
 
 class InlisliteReminderService
 {
+    public const MEMBER_SEND_DELAY_SECONDS = 10;
+
     public function __construct(
         private readonly InlisliteSettingService $settings,
         private readonly InlisliteSshClient $sshClient,
@@ -334,7 +336,7 @@ class InlisliteReminderService
         $sent = 0;
         $skipped = 0;
         $failed = 0;
-        $lastSentPhone = null;
+        $hasDispatched = false;
 
         foreach ($fetch['items'] as $group) {
             if (! $force && ! empty($group['already_sent'])) {
@@ -377,13 +379,13 @@ class InlisliteReminderService
                 continue;
             }
 
-            if ($lastSentPhone !== null && $lastSentPhone !== $group['normalized_phone']) {
-                Sleep::for(GowaNotificationService::INTER_RECIPIENT_DELAY_SECONDS)->seconds();
+            if ($hasDispatched) {
+                Sleep::for(self::MEMBER_SEND_DELAY_SECONDS)->seconds();
             }
 
             $message = $this->formatReminderMessage($group, $fetch['due_date']);
             $sendResult = $this->gowaNotifier->sendMessage($group['normalized_phone'], $message);
-            $lastSentPhone = $group['normalized_phone'];
+            $hasDispatched = true;
 
             if ($sendResult['ok']) {
                 InlisliteReminderLog::create([

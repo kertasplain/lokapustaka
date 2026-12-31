@@ -115,16 +115,23 @@ class GowaNotificationService
                 ];
             }
 
-            $errorMessage = 'Server GOWA mengembalikan status HTTP '.$response->status().'.';
             $jsonMessage = $response->json('message') ?? $response->json('error');
-            if (is_string($jsonMessage) && trim($jsonMessage) !== '') {
-                $errorMessage .= ' '.$jsonMessage;
+            $rawDetail = is_string($jsonMessage) ? trim($jsonMessage) : '';
+
+            $errorMessage = 'Server GOWA mengembalikan status HTTP '.$response->status().'.';
+            if ($rawDetail !== '') {
+                $errorMessage .= ' '.$rawDetail;
+            }
+
+            if ($response->status() === 400) {
+                $errorMessage = 'Nomor tidak ada di Whatsapp';
             }
 
             Log::warning('Gagal mengirim pesan WhatsApp melalui GOWA.', [
                 'endpoint' => $endpoint,
                 'recipient' => $normalized,
                 'status' => $response->status(),
+                'detail' => $rawDetail,
                 'error' => $errorMessage,
             ]);
 

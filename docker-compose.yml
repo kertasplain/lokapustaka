@@ -40,10 +40,18 @@ services:
       MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
       MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-noreply@example.com}"
       MAIL_FROM_NAME: "${APP_NAME:-SITEMO NPP}"
+      INLISLITE_SSH_HOST: "${INLISLITE_SSH_HOST:-}"
+      INLISLITE_DB_HOST: "${INLISLITE_DB_HOST:-127.0.0.1}"
+      INLISLITE_DB_PORT: "${INLISLITE_DB_PORT:-3306}"
+      INLISLITE_DB_DATABASE: "${INLISLITE_DB_DATABASE:-inlislite_v3}"
+      INLISLITE_DB_USERNAME: "${INLISLITE_DB_USERNAME:-root}"
+      INLISLITE_DB_PASSWORD: "${INLISLITE_DB_PASSWORD:-}"
+      INLISLITE_MYSQL_BINARY: "${INLISLITE_MYSQL_BINARY:-mysql}"
       GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
       GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
       GOOGLE_REDIRECT_URI: "${GOOGLE_REDIRECT_URI:-${APP_URL:-http://localhost}/auth/google/callback}"
       ENABLE_QUEUE_WORKER: "false"
+      ENABLE_SCHEDULER: "false"
       RUN_MIGRATIONS: "${RUN_MIGRATIONS:-true}"
       RUN_SEED: "${RUN_SEED:-false}"
     volumes:
@@ -95,6 +103,65 @@ services:
       MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
       MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-noreply@example.com}"
       MAIL_FROM_NAME: "${APP_NAME:-SITEMO NPP}"
+      INLISLITE_SSH_HOST: "${INLISLITE_SSH_HOST:-}"
+      INLISLITE_DB_HOST: "${INLISLITE_DB_HOST:-127.0.0.1}"
+      INLISLITE_DB_PORT: "${INLISLITE_DB_PORT:-3306}"
+      INLISLITE_DB_DATABASE: "${INLISLITE_DB_DATABASE:-inlislite_v3}"
+      INLISLITE_DB_USERNAME: "${INLISLITE_DB_USERNAME:-root}"
+      INLISLITE_DB_PASSWORD: "${INLISLITE_DB_PASSWORD:-}"
+      INLISLITE_MYSQL_BINARY: "${INLISLITE_MYSQL_BINARY:-mysql}"
+    volumes:
+      - sitemo_storage:/var/www/html/storage/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_APP_NAME: "${APP_NAME:-SITEMO NPP}"
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      APP_NAME: "${APP_NAME:-SITEMO NPP}"
+      APP_ENV: "${APP_ENV:-production}"
+      APP_KEY: "${APP_KEY:-}"
+      APP_DEBUG: "${APP_DEBUG:-false}"
+      APP_URL: "${APP_URL:-http://localhost}"
+      APP_LOCALE: "${APP_LOCALE:-id}"
+      LOG_CHANNEL: "${LOG_CHANNEL:-stderr}"
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: "${DB_DATABASE:-sitemo}"
+      DB_USERNAME: "${DB_USERNAME:-sitemo}"
+      DB_PASSWORD: "${DB_PASSWORD:-sitemo_db_secret}"
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-sitemo_redis_secret}"
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      MAIL_MAILER: "${MAIL_MAILER:-log}"
+      MAIL_HOST: "${MAIL_HOST:-}"
+      MAIL_PORT: "${MAIL_PORT:-587}"
+      MAIL_USERNAME: "${MAIL_USERNAME:-}"
+      MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
+      MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-noreply@example.com}"
+      MAIL_FROM_NAME: "${APP_NAME:-SITEMO NPP}"
+      INLISLITE_SSH_HOST: "${INLISLITE_SSH_HOST:-}"
+      INLISLITE_DB_HOST: "${INLISLITE_DB_HOST:-127.0.0.1}"
+      INLISLITE_DB_PORT: "${INLISLITE_DB_PORT:-3306}"
+      INLISLITE_DB_DATABASE: "${INLISLITE_DB_DATABASE:-inlislite_v3}"
+      INLISLITE_DB_USERNAME: "${INLISLITE_DB_USERNAME:-root}"
+      INLISLITE_DB_PASSWORD: "${INLISLITE_DB_PASSWORD:-}"
+      INLISLITE_MYSQL_BINARY: "${INLISLITE_MYSQL_BINARY:-mysql}"
     volumes:
       - sitemo_storage:/var/www/html/storage/app
     depends_on:
