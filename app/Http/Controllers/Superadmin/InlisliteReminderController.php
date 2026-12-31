@@ -39,7 +39,7 @@ class InlisliteReminderController extends Controller
         $logs = InlisliteReminderLog::query()
             ->with('triggeredBy:id,name')
             ->latest('id')
-            ->limit(40)
+            ->limit(200)
             ->get()
             ->map(function (InlisliteReminderLog $log): array {
                 $errorMessage = $log->error_message;
@@ -74,7 +74,7 @@ class InlisliteReminderController extends Controller
                 ->with('triggeredBy:id,name')
                 ->where('notification_type', GowaNotificationLog::TYPE_DAILY_REPORT)
                 ->latest('id')
-                ->limit(20)
+                ->limit(100)
                 ->get()
                 ->map(fn (GowaNotificationLog $log): array => [
                     'id' => 'daily-'.$log->id,
