@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\InlisliteReminderLog;
+use App\Services\IndonesianHolidayService;
 use App\Services\InlisliteReminderService;
 use App\Services\InlisliteSettingService;
 use Carbon\Carbon;
@@ -21,9 +22,11 @@ class SendInlisliteCirculationNotificationsCommand extends Command
     public function handle(
         InlisliteSettingService $settings,
         InlisliteReminderService $service,
+        IndonesianHolidayService $holidays,
     ): int {
         $config = $settings->config();
         $isScheduled = (bool) $this->option('scheduled');
+        $force = (bool) $this->option('force');
 
         if ($isScheduled) {
             if (! $config['is_configured']) {
@@ -31,6 +34,14 @@ class SendInlisliteCirculationNotificationsCommand extends Command
             }
 
             if (! $config['loan_notif_enabled'] && ! $config['return_notif_enabled']) {
+                return self::SUCCESS;
+            }
+
+            $now = now('Asia/Jakarta');
+            if (! $force && $holidays->shouldSkipScheduledNotifications($now)) {
+                $holidayName = $holidays->getHolidayName($now) ?? 'Hari Libur Nasional';
+                $this->info("Hari libur nasional ({$now->format('Y-m-d')} — {$holidayName}): pengiriman otomatis notifikasi buku terpinjam/kembali dilewati.");
+
                 return self::SUCCESS;
             }
         }
@@ -62,7 +73,6 @@ class SendInlisliteCirculationNotificationsCommand extends Command
             ])),
         };
 
-        $force = (bool) $this->option('force');
         $hasFailure = false;
         $hasDispatchedAny = false;
 

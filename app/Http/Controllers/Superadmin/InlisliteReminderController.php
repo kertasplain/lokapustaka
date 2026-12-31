@@ -8,6 +8,7 @@ use App\Models\GowaNotificationLog;
 use App\Models\InlisliteReminderLog;
 use App\Services\GowaNotificationService;
 use App\Services\GowaSettingService;
+use App\Services\IndonesianHolidayService;
 use App\Services\InlisliteLibrarySyncService;
 use App\Services\InlisliteReminderService;
 use App\Services\InlisliteSettingService;
@@ -29,6 +30,7 @@ class InlisliteReminderController extends Controller
         private readonly InlisliteLibrarySyncService $syncService,
         private readonly GowaSettingService $gowaSettings,
         private readonly GowaNotificationService $gowaNotifier,
+        private readonly IndonesianHolidayService $holidays,
     ) {}
 
     public function edit(): Response
@@ -123,6 +125,12 @@ class InlisliteReminderController extends Controller
             ] : null,
             'logs' => $logs,
             'dailyReportLogs' => $dailyReportLogs,
+            'holidayInfo' => [
+                'is_holiday_today' => $this->holidays->isHoliday($nowWib),
+                'today_holiday_name' => $this->holidays->getHolidayName($nowWib),
+                'today_formatted' => $nowWib->copy()->locale('id')->translatedFormat('d F Y'),
+                'upcoming' => $this->holidays->upcomingHolidays($nowWib, 5),
+            ],
         ]);
     }
 

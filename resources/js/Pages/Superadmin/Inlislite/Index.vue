@@ -50,6 +50,15 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    holidayInfo: {
+        type: Object,
+        default: () => ({
+            is_holiday_today: false,
+            today_holiday_name: null,
+            today_formatted: '',
+            upcoming: [],
+        }),
+    },
 });
 
 const activeTab = ref('pengaturan');
@@ -165,6 +174,8 @@ const form = useForm({
     inlislite_daily_report_enabled: Boolean(props.inlislite?.inlislite_daily_report_enabled ?? true),
     inlislite_daily_report_time: props.inlislite?.inlislite_daily_report_time ?? '15:30',
     inlislite_daily_report_template: props.inlislite?.inlislite_daily_report_template ?? props.inlislite?.default_daily_report_template ?? '',
+    inlislite_skip_holidays: Boolean(props.inlislite?.inlislite_skip_holidays ?? true),
+    inlislite_custom_holidays: props.inlislite?.inlislite_custom_holidays ?? '',
 });
 
 const formatNumber = (val) => Number(val ?? 0).toLocaleString('id-ID');
@@ -793,6 +804,15 @@ const sendNow = () => {
                 </div>
 
                 <div
+                    v-if="holidayInfo?.is_holiday_today && form.inlislite_skip_holidays"
+                    class="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 text-sm text-amber-800 dark:text-amber-200"
+                >
+                    <strong>Hari Libur Nasional ({{ holidayInfo.today_formatted }} &mdash; {{ holidayInfo.today_holiday_name }}).</strong>
+                    Pengiriman otomatis pengingat H-1, notifikasi buku terpinjam/kembali, laporan harian, dan pengingat WA pemustaka dijeda otomatis.
+                    <strong>Notifikasi Keamanan Superadmin tetap aktif.</strong>
+                </div>
+
+                <div
                     v-if="!gowaReady"
                     class="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 text-sm text-amber-800 dark:text-amber-200"
                 >
@@ -1094,6 +1114,72 @@ const sendNow = () => {
                                             Rekap kunjungan terakhir (1–24 bulan).
                                         </p>
                                         <InputError :message="form.errors.inlislite_sync_months" class="mt-1" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Sub-panel Hari Libur Nasional -->
+                            <div class="rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20 p-4 space-y-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                                        Hari Libur Nasional (Jeda Pengiriman Otomatis)
+                                    </div>
+                                    <span class="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                                        Notifikasi Keamanan Tetap Aktif
+                                    </span>
+                                </div>
+
+                                <label class="flex items-start gap-3 cursor-pointer">
+                                    <input
+                                        id="inlislite_skip_holidays"
+                                        v-model="form.inlislite_skip_holidays"
+                                        type="checkbox"
+                                        class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-600"
+                                    >
+                                    <div class="text-xs">
+                                        <div class="font-bold text-slate-900 dark:text-white">
+                                            Lewati Pengiriman Otomatis Saat Hari Libur Nasional
+                                        </div>
+                                        <div class="text-slate-600 dark:text-slate-400 mt-0.5">
+                                            Pada tanggal merah libur nasional (SKB 3 Menteri) maupun daftar cuti bersama di bawah, pengiriman otomatis <strong>pengingat H-1</strong>, <strong>buku terpinjam/kembali</strong>, <strong>laporan harian</strong>, dan <strong>info WA tidak valid</strong> tidak dikirim. <strong>Notifikasi Keamanan Superadmin tetap berjalan 24/7.</strong>
+                                        </div>
+                                    </div>
+                                </label>
+
+                                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                                    <div class="lg:col-span-7">
+                                        <InputLabel for="inlislite_custom_holidays" value="Hari Libur Tambahan / Cuti Bersama (Opsional)" />
+                                        <TextareaInput
+                                            id="inlislite_custom_holidays"
+                                            v-model="form.inlislite_custom_holidays"
+                                            :uppercase="false"
+                                            rows="3"
+                                            class="mt-1 block w-full font-mono text-xs"
+                                            placeholder="2027-01-02 | Cuti Bersama Tahun Baru&#10;2027-03-09 | Cuti Bersama Idulfitri"
+                                        />
+                                        <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                            Satu tanggal per baris dengan format <code>YYYY-MM-DD | Nama Libur</code>.
+                                        </p>
+                                        <InputError :message="form.errors.inlislite_custom_holidays" class="mt-1" />
+                                    </div>
+
+                                    <div class="lg:col-span-5 rounded-lg border border-amber-200/80 dark:border-amber-800/60 bg-white/80 dark:bg-slate-900/60 p-3 space-y-2">
+                                        <div class="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                                            5 Hari Libur Nasional Terdekat
+                                        </div>
+                                        <ul v-if="holidayInfo?.upcoming?.length" class="space-y-1.5 text-[11px]">
+                                            <li
+                                                v-for="item in holidayInfo.upcoming"
+                                                :key="item.date"
+                                                class="flex items-start justify-between gap-2 text-slate-600 dark:text-slate-300"
+                                            >
+                                                <span class="truncate">{{ item.name }}</span>
+                                                <span class="font-mono text-[10px] whitespace-nowrap shrink-0 text-amber-700 dark:text-amber-300">
+                                                    {{ item.formatted_date }}
+                                                </span>
+                                            </li>
+                                        </ul>
+                                        <p v-else class="text-[11px] text-slate-400">Belum ada jadwal libur terdaftar.</p>
                                     </div>
                                 </div>
                             </div>

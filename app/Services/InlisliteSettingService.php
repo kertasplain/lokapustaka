@@ -128,6 +128,8 @@ TEXT;
         'inlislite_daily_report_time' => '15:30',
         'inlislite_daily_report_template' => self::DEFAULT_DAILY_REPORT_TEMPLATE,
         'inlislite_daily_report_last_sent_date' => '',
+        'inlislite_skip_holidays' => '1',
+        'inlislite_custom_holidays' => '',
         'inlislite_daily_report_last_sent_at' => '',
     ];
 
@@ -361,6 +363,8 @@ TEXT;
             'daily_report_template' => $dailyReportTemplate,
             'daily_report_last_sent_date' => trim((string) ($raw['inlislite_daily_report_last_sent_date'] ?? '')),
             'daily_report_last_sent_at' => trim((string) ($raw['inlislite_daily_report_last_sent_at'] ?? '')),
+            'skip_holidays' => ($raw['inlislite_skip_holidays'] ?? '1') === '1',
+            'custom_holidays' => trim((string) ($raw['inlislite_custom_holidays'] ?? '')),
         ];
     }
 
@@ -429,6 +433,8 @@ TEXT;
             'daily_report_last_sent_date' => $config['daily_report_last_sent_date'],
             'daily_report_last_sent_at' => $config['daily_report_last_sent_at'],
             'default_daily_report_template' => self::DEFAULT_DAILY_REPORT_TEMPLATE,
+            'inlislite_skip_holidays' => $config['skip_holidays'],
+            'inlislite_custom_holidays' => $config['custom_holidays'],
         ];
     }
 
@@ -543,6 +549,14 @@ TEXT;
         if (array_key_exists('inlislite_daily_report_time', $data)) {
             $reportTime = trim((string) ($data['inlislite_daily_report_time'] ?? '15:30'));
             $values['inlislite_daily_report_time'] = preg_match('/^\d{2}:\d{2}$/', $reportTime) === 1 ? $reportTime : '15:30';
+        }
+
+        if (array_key_exists('inlislite_skip_holidays', $data)) {
+            $values['inlislite_skip_holidays'] = filter_var($data['inlislite_skip_holidays'], FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+        }
+
+        if (array_key_exists('inlislite_custom_holidays', $data)) {
+            $values['inlislite_custom_holidays'] = trim((string) ($data['inlislite_custom_holidays'] ?? ''));
         }
 
         if (array_key_exists('inlislite_daily_report_template', $data)) {

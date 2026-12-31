@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\IndonesianHolidayService;
 use App\Services\InlisliteReminderService;
 use App\Services\InlisliteSettingService;
 use Carbon\Carbon;
@@ -19,15 +20,24 @@ class SendInlisliteDueRemindersCommand extends Command
     public function handle(
         InlisliteSettingService $settings,
         InlisliteReminderService $service,
+        IndonesianHolidayService $holidays,
     ): int {
         $config = $settings->config();
+        $now = now('Asia/Jakarta');
 
         if ($this->option('scheduled')) {
             if (! $config['enabled']) {
                 return self::SUCCESS;
             }
 
-            if (now('Asia/Jakarta')->format('H:i') !== $config['send_time']) {
+            if (! $this->option('force') && $holidays->shouldSkipScheduledNotifications($now)) {
+                $holidayName = $holidays->getHolidayName($now) ?? 'Hari Libur Nasional';
+                $this->info("Hari libur nasional ({$now->format('Y-m-d')} — {$holidayName}): pengiriman otomatis pengingat H-1 dilewati.");
+
+                return self::SUCCESS;
+            }
+
+            if ($now->format('H:i') !== $config['send_time']) {
                 return self::SUCCESS;
             }
         }

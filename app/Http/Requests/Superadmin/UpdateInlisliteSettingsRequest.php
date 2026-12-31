@@ -33,6 +33,8 @@ class UpdateInlisliteSettingsRequest extends FormRequest
             'inlislite_daily_report_enabled' => ['nullable', 'boolean'],
             'inlislite_daily_report_time' => ['nullable', 'date_format:H:i'],
             'inlislite_daily_report_template' => ['nullable', 'string', 'max:2500'],
+            'inlislite_skip_holidays' => ['nullable', 'boolean'],
+            'inlislite_custom_holidays' => ['nullable', 'string', 'max:4000'],
         ];
     }
 

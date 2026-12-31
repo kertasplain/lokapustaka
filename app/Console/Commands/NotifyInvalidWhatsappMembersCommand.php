@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\GowaSettingService;
+use App\Services\IndonesianHolidayService;
 use App\Services\InvalidWhatsappMemberService;
 use Illuminate\Console\Command;
 
@@ -17,6 +18,7 @@ class NotifyInvalidWhatsappMembersCommand extends Command
     public function handle(
         GowaSettingService $gowaSettings,
         InvalidWhatsappMemberService $service,
+        IndonesianHolidayService $holidays,
     ): int {
         if ($this->option('scheduled')) {
             $gowa = $gowaSettings->config();
@@ -24,7 +26,15 @@ class NotifyInvalidWhatsappMembersCommand extends Command
                 return self::SUCCESS;
             }
 
-            if (now('Asia/Jakarta')->format('H:i') !== InvalidWhatsappMemberService::SCHEDULED_NOTIFY_TIME) {
+            $now = now('Asia/Jakarta');
+            if (! $this->option('force') && $holidays->shouldSkipScheduledNotifications($now)) {
+                $holidayName = $holidays->getHolidayName($now) ?? 'Hari Libur Nasional';
+                $this->info("Hari libur nasional ({$now->format('Y-m-d')} — {$holidayName}): pengiriman otomatis pengingat pembaruan nomor WA pemustaka dilewati.");
+
+                return self::SUCCESS;
+            }
+
+            if ($now->format('H:i') !== InvalidWhatsappMemberService::SCHEDULED_NOTIFY_TIME) {
                 return self::SUCCESS;
             }
         }
