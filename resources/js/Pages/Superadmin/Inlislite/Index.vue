@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
@@ -89,7 +89,7 @@ const placeholders = [
     { key: '{tanggal_pinjam}', desc: 'Tanggal peminjaman buku (dd/mm/yyyy)' },
     { key: '{jumlah_buku}', desc: 'Jumlah buku jatuh tempo' },
     { key: '{daftar_buku}', desc: 'Daftar judul buku & barcode' },
-    { key: '{alamat_perpustakaan}', desc: 'Alamat perpustakaan dari Pengaturan Website' },
+    { key: '{alamat_perpustakaan}', desc: 'Alamat kantor dari Pengaturan Website' },
     { key: '{telepon_perpustakaan}', desc: 'Nomor telepon perpustakaan' },
     { key: '{email_perpustakaan}', desc: 'Alamat email perpustakaan' },
     { key: '{website}', desc: 'Alamat URL website portal' },
@@ -141,7 +141,7 @@ const circulationPlaceholders = [
     { key: '{tanggal_jatuh_tempo}', desc: 'Tanggal jatuh tempo pengembalian' },
     { key: '{jumlah_buku}', desc: 'Jumlah buku dalam transaksi' },
     { key: '{daftar_buku}', desc: 'Daftar judul buku & barcode' },
-    { key: '{alamat_perpustakaan}', desc: 'Alamat perpustakaan' },
+    { key: '{alamat_perpustakaan}', desc: 'Alamat kantor dari Pengaturan Website' },
     { key: '{telepon_perpustakaan}', desc: 'Nomor telepon perpustakaan' },
     { key: '{email_perpustakaan}', desc: 'Email perpustakaan' },
     { key: '{website}', desc: 'URL website portal' },
@@ -278,9 +278,22 @@ const escapeHtml = (str) =>
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 
+const page = usePage();
+const siteSettings = computed(() => page.props.siteSettings ?? {});
+
+const sitePreviewValues = computed(() => ({
+    instansi: siteSettings.value.instansi_nama || 'Dinas Perpustakaan dan Kearsipan Kabupaten Magelang',
+    alamat: siteSettings.value.kontak_alamat || '-',
+    telepon: siteSettings.value.kontak_telepon || '-',
+    email: siteSettings.value.kontak_email || '-',
+    website: (typeof window !== 'undefined' && window.location?.origin)
+        ? window.location.origin
+        : 'https://lokapustaka.dispuspa.my.id',
+}));
+
 const previewMessageHtml = computed(() => {
     const sample = {
-        '{nama_instansi}': 'DISPUSPA KABUPATEN MAGELANG',
+        '{nama_instansi}': sitePreviewValues.value.instansi,
         '{salam_waktu}': 'Selamat pagi',
         '{nama_anggota}': 'Budi Santoso',
         '{nomor_anggota}': '23041500012',
@@ -290,10 +303,10 @@ const previewMessageHtml = computed(() => {
         '{tanggal_pinjam}': '25/12/2026',
         '{jumlah_buku}': '2',
         '{daftar_buku}': '1. Laskar Pelangi (Barcode: 0001234, Tgl Pinjam: 25/12/2026)\n2. Negeri 5 Menara (Barcode: 0005678, Tgl Pinjam: 25/12/2026)',
-        '{alamat_perpustakaan}': 'Jl. Letnan Tukiyat No. 2, Kota Mungkid, Kab. Magelang',
-        '{telepon_perpustakaan}': '(0293) 788240',
-        '{email_perpustakaan}': 'dispuspa@magelangkab.go.id',
-        '{website}': 'https://lokapustaka.dispuspa.my.id',
+        '{alamat_perpustakaan}': sitePreviewValues.value.alamat,
+        '{telepon_perpustakaan}': sitePreviewValues.value.telepon,
+        '{email_perpustakaan}': sitePreviewValues.value.email,
+        '{website}': sitePreviewValues.value.website,
     };
 
     let text = form.inlislite_message_template || '';
@@ -387,7 +400,7 @@ const insertAtCirculationCursor = async (type, snippet, confirmKey = null) => {
 };
 
 const loanPreviewHtml = computed(() => renderWhatsappBubbleHtml(form.inlislite_loan_notif_template, {
-    '{nama_instansi}': 'DISPUSPA KABUPATEN MAGELANG',
+    '{nama_instansi}': sitePreviewValues.value.instansi,
     '{salam_waktu}': 'Selamat siang',
     '{nama_anggota}': 'Budi Santoso',
     '{nomor_anggota}': '23041500012',
@@ -397,14 +410,14 @@ const loanPreviewHtml = computed(() => renderWhatsappBubbleHtml(form.inlislite_l
     '{tanggal_jatuh_tempo}': '07/01/2027',
     '{jumlah_buku}': '2',
     '{daftar_buku}': '1. Laskar Pelangi (Barcode: 0001234, Jatuh Tempo: 07/01/2027)\n2. Negeri 5 Menara (Barcode: 0005678, Jatuh Tempo: 07/01/2027)',
-    '{alamat_perpustakaan}': 'Jl. Letnan Tukiyat No. 2, Kota Mungkid, Kab. Magelang',
-    '{telepon_perpustakaan}': '(0293) 788240',
-    '{email_perpustakaan}': 'dispuspa@magelangkab.go.id',
-    '{website}': 'https://lokapustaka.dispuspa.my.id',
+    '{alamat_perpustakaan}': sitePreviewValues.value.alamat,
+    '{telepon_perpustakaan}': sitePreviewValues.value.telepon,
+    '{email_perpustakaan}': sitePreviewValues.value.email,
+    '{website}': sitePreviewValues.value.website,
 }));
 
 const returnPreviewHtml = computed(() => renderWhatsappBubbleHtml(form.inlislite_return_notif_template, {
-    '{nama_instansi}': 'DISPUSPA KABUPATEN MAGELANG',
+    '{nama_instansi}': sitePreviewValues.value.instansi,
     '{salam_waktu}': 'Selamat sore',
     '{nama_anggota}': 'Budi Santoso',
     '{nomor_anggota}': '23041500012',
@@ -414,10 +427,10 @@ const returnPreviewHtml = computed(() => renderWhatsappBubbleHtml(form.inlislite
     '{tanggal_jatuh_tempo}': '-',
     '{jumlah_buku}': '2',
     '{daftar_buku}': '1. Laskar Pelangi (Barcode: 0001234, Tgl Pinjam: 24/12/2026)\n2. Negeri 5 Menara (Barcode: 0005678, Tgl Pinjam: 24/12/2026)',
-    '{alamat_perpustakaan}': 'Jl. Letnan Tukiyat No. 2, Kota Mungkid, Kab. Magelang',
-    '{telepon_perpustakaan}': '(0293) 788240',
-    '{email_perpustakaan}': 'dispuspa@magelangkab.go.id',
-    '{website}': 'https://lokapustaka.dispuspa.my.id',
+    '{alamat_perpustakaan}': sitePreviewValues.value.alamat,
+    '{telepon_perpustakaan}': sitePreviewValues.value.telepon,
+    '{email_perpustakaan}': sitePreviewValues.value.email,
+    '{website}': sitePreviewValues.value.website,
 }));
 
 const buildPreviewSummary = (data) => {

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import DialogModal from '@/Components/DialogModal.vue';
 import InputError from '@/Components/InputError.vue';
@@ -102,7 +102,7 @@ const templatePlaceholders = [
     { key: '{daftar_pemustaka}', desc: 'Daftar nama, no. anggota, no. HP & alasan gagal' },
     { key: '{link_daftar}', desc: 'Tautan halaman daftar pembaruan nomor WA' },
     { key: '{jam_jadwal}', desc: 'Jam pengiriman otomatis (WIB)' },
-    { key: '{alamat_perpustakaan}', desc: 'Alamat perpustakaan dari Pengaturan Website' },
+    { key: '{alamat_perpustakaan}', desc: 'Alamat kantor dari Pengaturan Website' },
     { key: '{telepon_perpustakaan}', desc: 'Nomor telepon perpustakaan' },
     { key: '{email_perpustakaan}', desc: 'Alamat email perpustakaan' },
 ];
@@ -149,9 +149,15 @@ const escapeHtml = (str) =>
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 
+const page = usePage();
+const siteSettings = computed(() => page.props.siteSettings ?? {});
+
 const previewMessageHtml = computed(() => {
+    const origin = (typeof window !== 'undefined' && window.location?.origin)
+        ? window.location.origin
+        : 'https://lokapustaka.dispuspa.my.id';
     const sample = {
-        '{nama_instansi}': 'DISPUSPA KABUPATEN MAGELANG',
+        '{nama_instansi}': siteSettings.value.instansi_nama || 'Dinas Perpustakaan dan Kearsipan Kabupaten Magelang',
         '{salam_waktu}': 'Selamat pagi',
         '{tanggal}': 'Kamis, 31 Desember 2026',
         '{jumlah_pemustaka}': '2',
@@ -161,11 +167,11 @@ const previewMessageHtml = computed(() => {
             '2. *Siti Aminah* (No: 23041500045)',
             '   HP: (kosong) — Nomor WhatsApp anggota kosong atau tidak valid. (1x gagal)',
         ].join('\n'),
-        '{link_daftar}': 'https://lokapustaka.dispuspa.my.id/pemustaka-wa-tidak-valid',
+        '{link_daftar}': `${origin}/pemustaka-wa-tidak-valid`,
         '{jam_jadwal}': props.scheduledNotifyTime || '08:00',
-        '{alamat_perpustakaan}': 'Jl. Letnan Tukiyat No. 2, Kota Mungkid, Kab. Magelang',
-        '{telepon_perpustakaan}': '(0293) 788240',
-        '{email_perpustakaan}': 'dispuspa@magelangkab.go.id',
+        '{alamat_perpustakaan}': siteSettings.value.kontak_alamat || '-',
+        '{telepon_perpustakaan}': siteSettings.value.kontak_telepon || '-',
+        '{email_perpustakaan}': siteSettings.value.kontak_email || '-',
     };
 
     let text = templateForm.message_template || '';

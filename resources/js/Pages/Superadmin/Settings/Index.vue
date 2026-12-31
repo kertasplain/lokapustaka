@@ -991,6 +991,7 @@ const submit = () => {
                                     <div class="md:col-span-2">
                                         <InputLabel for="kontak_alamat" value="Alamat Kantor" />
                                         <TextInput id="kontak_alamat" v-model="form.kontak_alamat" :uppercase="false" type="text" class="mt-1 block w-full rounded-xl" />
+                                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Digunakan pada portal publik dan sebagai alamat perpustakaan ({alamat_perpustakaan}) pada pesan notifikasi WhatsApp.</p>
                                         <InputError :message="form.errors.kontak_alamat" class="mt-1" />
                                     </div>
                                     <div>
