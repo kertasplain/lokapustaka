@@ -95,6 +95,7 @@ class NormalizeUppercaseDataCommand extends Command
                 || str_starts_with((string) $row->key, 'gowa_')
                 || str_starts_with((string) $row->key, 'google_auth_')
                 || str_starts_with((string) $row->key, 'inlislite_')
+                || str_starts_with((string) $row->key, 'public_')
             ) {
                 return;
             }

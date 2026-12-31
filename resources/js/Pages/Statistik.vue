@@ -81,7 +81,7 @@ const jenisBarClass = (value) => {
 
 <template>
     <PublicLayout
-        title="Statistik Perpustakaan Kabupaten Magelang"
+        :title="$page.props.siteSettings?.public_statistik_title ?? 'Statistik Perpustakaan Kabupaten Magelang'"
         :can-login="canLogin"
         :can-register="canRegister"
         :kecamatan-count="publicStats.kecamatan || 21"
@@ -92,13 +92,13 @@ const jenisBarClass = (value) => {
             <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div class="max-w-2xl space-y-3">
                     <div class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-teal-200 ring-1 ring-white/20">
-                        Statistik Literasi Daerah
+                        {{ $page.props.siteSettings?.public_statistik_badge ?? 'Statistik Literasi Daerah' }}
                     </div>
                     <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                        Statistik Perpustakaan Kabupaten Magelang
+                        {{ $page.props.siteSettings?.public_statistik_title ?? 'Statistik Perpustakaan Kabupaten Magelang' }}
                     </h1>
                     <p class="text-sm sm:text-base text-blue-100 leading-relaxed">
-                        Gambaran lengkap sebaran perpustakaan, kelengkapan NPP, jenis kelembagaan, peringkat akreditasi, status TPBIS, SDM, dan koleksi di seluruh {{ publicStats.kecamatan || 21 }} kecamatan.
+                        {{ $page.props.siteSettings?.public_statistik_desc ?? `Gambaran lengkap sebaran perpustakaan, kelengkapan NPP, jenis kelembagaan, peringkat akreditasi, status TPBIS, SDM, dan koleksi di seluruh ${publicStats.kecamatan || 21} kecamatan.` }}
                     </p>
                 </div>
                 <div class="flex flex-wrap gap-3 shrink-0">
@@ -106,7 +106,7 @@ const jenisBarClass = (value) => {
                         :href="route('data-npp.index')"
                         class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-[#082558] shadow-md hover:bg-blue-50 transition"
                     >
-                        Jelajahi Direktori Data NPP &rarr;
+                        {{ $page.props.siteSettings?.public_statistik_cta ?? 'Jelajahi Direktori Data NPP' }} &rarr;
                     </Link>
                 </div>
             </div>
@@ -235,8 +235,8 @@ const jenisBarClass = (value) => {
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-6 space-y-5">
                     <div class="flex items-center justify-between gap-2">
                         <div>
-                            <h2 class="text-lg font-bold text-[#082558] dark:text-white">Berdasarkan Jenis Perpustakaan</h2>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">Klik kategori untuk membuka daftar di halaman Data NPP.</p>
+                            <h2 class="text-lg font-bold text-[#082558] dark:text-white">{{ $page.props.siteSettings?.public_statistik_jenis_title ?? 'Berdasarkan Jenis Perpustakaan' }}</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">{{ $page.props.siteSettings?.public_statistik_jenis_desc ?? 'Klik kategori untuk membuka daftar di halaman Data NPP.' }}</p>
                         </div>
                     </div>
 
@@ -269,8 +269,8 @@ const jenisBarClass = (value) => {
 
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-6 space-y-5">
                     <div>
-                        <h2 class="text-lg font-bold text-[#082558] dark:text-white">Peringkat Akreditasi &amp; Status TPBIS</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Distribusi peringkat akreditasi seluruh perpustakaan terdata.</p>
+                        <h2 class="text-lg font-bold text-[#082558] dark:text-white">{{ $page.props.siteSettings?.public_statistik_akreditasi_title ?? 'Peringkat Akreditasi & Status TPBIS' }}</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">{{ $page.props.siteSettings?.public_statistik_akreditasi_desc ?? 'Distribusi peringkat akreditasi seluruh perpustakaan terdata.' }}</p>
                     </div>
 
                     <div class="space-y-4">
@@ -321,10 +321,10 @@ const jenisBarClass = (value) => {
                 <div class="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h2 class="text-lg font-bold text-[#082558] dark:text-white">
-                            Sebaran Perpustakaan di {{ publicStats.semua_kecamatan?.length || 21 }} Kecamatan
+                            {{ $page.props.siteSettings?.public_statistik_kecamatan_title ?? `Sebaran Perpustakaan di ${publicStats.semua_kecamatan?.length || 21} Kecamatan` }}
                         </h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400">
-                            Rekapitulasi lengkap per kecamatan di Kabupaten Magelang. Klik baris atau tombol untuk memfilter direktori Data NPP.
+                            {{ $page.props.siteSettings?.public_statistik_kecamatan_desc ?? 'Rekapitulasi lengkap per kecamatan di Kabupaten Magelang. Klik baris atau tombol untuk memfilter direktori Data NPP.' }}
                         </p>
                     </div>
                 </div>

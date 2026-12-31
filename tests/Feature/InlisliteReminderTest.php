@@ -7,6 +7,7 @@ use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\EnvFileService;
 use App\Services\GowaSettingService;
+use App\Services\InlisliteReminderService;
 use App\Services\InlisliteSettingService;
 use App\Services\InlisliteSshClient;
 use Carbon\Carbon;
@@ -789,4 +790,50 @@ test('scheduler heartbeat is recorded by schedule:run and exposed in inlislite s
             ->where('schedulerStatus.active', true)
             ->where('schedulerStatus.last_heartbeat_at', $heartbeat)
         );
+});
+
+test('reminder message formatter resolves cheerful default template and all new variables', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+    Carbon::setTestNow(Carbon::create(2026, 12, 31, 8, 15, 0, 'Asia/Jakarta'));
+
+    $service = app(InlisliteReminderService::class);
+    $message = $service->formatReminderMessage([
+        'member_name' => 'Siti Aminah',
+        'member_no' => 'MBR777',
+        'loan_date_formatted' => '25/12/2026',
+        'books' => [
+            ['title' => 'Laskar Pelangi', 'barcode' => 'BC777', 'loan_date_formatted' => '25/12/2026'],
+        ],
+    ], '2027-01-01');
+
+    expect($message)
+        ->toContain('Selamat pagi')
+        ->toContain('Siti Aminah')
+        ->toContain('MBR777')
+        ->toContain('besok')
+        ->toContain('Jumat, 1 Januari 2027')
+        ->toContain('Laskar Pelangi')
+        ->toContain('JL. LETNAN TUKIYAT')
+        ->toContain('📚');
+
+    app(InlisliteSettingService::class)->update([
+        'inlislite_enabled' => true,
+        'inlislite_send_time' => '07:30',
+        'inlislite_days_before' => 1,
+        'inlislite_message_template' => '{salam_waktu}|{hari_jatuh_tempo}|{sisa_hari}|{alamat_perpustakaan}|{telepon_perpustakaan}|{email_perpustakaan}|{website}',
+    ]);
+
+    $custom = $service->formatReminderMessage([
+        'member_name' => 'Budi',
+        'member_no' => 'MBR123',
+        'loan_date_formatted' => '25/12/2026',
+        'books' => [['title' => 'Bumi', 'barcode' => 'BC1', 'loan_date_formatted' => '25/12/2026']],
+    ], '2027-01-01');
+
+    expect($custom)
+        ->toContain('Selamat pagi|Jumat, 1 Januari 2027|besok|')
+        ->toContain('(0293) 788240')
+        ->toContain('dispuspa@magelangkab.go.id');
+
+    Carbon::setTestNow();
 });

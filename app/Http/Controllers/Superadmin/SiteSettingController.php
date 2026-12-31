@@ -18,6 +18,7 @@ class SiteSettingController extends Controller
     {
         return Inertia::render('Superadmin/Settings/Index', [
             'settings' => $this->siteSettings->all(),
+            'defaults' => SiteSettingCacheService::DEFAULTS,
         ]);
     }
 

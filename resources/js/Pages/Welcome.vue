@@ -119,28 +119,28 @@ const goToDirectory = () => {
                                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
                                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                             </svg>
-                            <span>Masuk / Daftar Mitra (Google)</span>
+                            <span>{{ $page.props.siteSettings?.public_hero_cta_google ?? 'Masuk / Daftar Mitra (Google)' }}</span>
                         </a>
                         <template v-else>
                             <a
                                 :href="route('login')"
                                 class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-[#082558] shadow-md hover:bg-blue-50 transition"
                             >
-                                <span>Masuk ke Portal</span>
+                                <span>{{ $page.props.siteSettings?.public_hero_cta_login ?? 'Masuk ke Portal' }}</span>
                             </a>
                             <a
                                 v-if="canRegister"
                                 :href="route('register')"
                                 class="inline-flex items-center gap-2 rounded-xl bg-teal-500/90 px-5 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-teal-500 transition"
                             >
-                                <span>Daftar Mitra</span>
+                                <span>{{ $page.props.siteSettings?.public_btn_daftar ?? 'Daftar Mitra' }}</span>
                             </a>
                         </template>
                         <Link
                             :href="route('data-npp.index')"
                             class="inline-flex items-center gap-2 rounded-xl bg-white/15 px-5 py-2.5 text-sm font-semibold text-white ring-1 ring-white/30 hover:bg-white/25 transition"
                         >
-                            Jelajahi Data NPP &rarr;
+                            {{ $page.props.siteSettings?.public_hero_cta_directory ?? 'Jelajahi Data NPP' }} &rarr;
                         </Link>
                     </div>
                 </div>
@@ -150,10 +150,10 @@ const goToDirectory = () => {
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <div>
                             <h2 class="text-base sm:text-lg font-bold text-[#082558] dark:text-white">
-                                Temukan Perpustakaan di Kabupaten Magelang
+                                {{ $page.props.siteSettings?.public_search_title ?? 'Temukan Perpustakaan di Kabupaten Magelang' }}
                             </h2>
                             <p class="text-xs text-slate-500 dark:text-slate-400">
-                                Pencarian cepat akan membuka hasil lengkap pada halaman Direktori Data NPP.
+                                {{ $page.props.siteSettings?.public_search_subtitle ?? 'Pencarian cepat akan membuka hasil lengkap pada halaman Direktori Data NPP.' }}
                             </p>
                         </div>
                         <span class="inline-flex items-center gap-1 rounded-full bg-blue-50 dark:bg-blue-950/60 px-2.5 py-1 text-[11px] font-semibold text-[#1352B8] dark:text-blue-300">
@@ -166,7 +166,7 @@ const goToDirectory = () => {
                             <input
                                 :value="search"
                                 type="text"
-                                placeholder="Cari nama perpustakaan, NPP, atau alamat..."
+                                :placeholder="$page.props.siteSettings?.public_search_placeholder ?? 'Cari nama perpustakaan, NPP, atau alamat...'"
                                 class="w-full rounded-xl border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:border-[#1352B8] focus:ring-[#1352B8] ps-10 py-2.5 uppercase"
                                 @input="onSearchInput"
                             >
@@ -211,7 +211,7 @@ const goToDirectory = () => {
                                 type="submit"
                                 class="w-full rounded-xl bg-[#1352B8] hover:bg-[#0B3B8C] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition"
                             >
-                                Cari NPP
+                                {{ $page.props.siteSettings?.public_search_button ?? 'Cari NPP' }}
                             </button>
                         </div>
                     </form>
@@ -259,10 +259,10 @@ const goToDirectory = () => {
                             </svg>
                         </div>
                         <h2 class="text-xl font-extrabold text-[#082558] dark:text-white group-hover:text-[#1352B8] dark:group-hover:text-blue-400 transition">
-                            Statistik Perpustakaan
+                            {{ $page.props.siteSettings?.public_feature_statistik_title ?? 'Statistik Perpustakaan' }}
                         </h2>
                         <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                            Lihat grafik &amp; tabel sebaran lengkap per jenis perpustakaan, peringkat akreditasi, status TPBIS, SDM, dan seluruh {{ publicStats.kecamatan || 21 }} kecamatan.
+                            {{ $page.props.siteSettings?.public_feature_statistik_desc ?? `Lihat grafik & tabel sebaran lengkap per jenis perpustakaan, peringkat akreditasi, status TPBIS, SDM, dan seluruh ${publicStats.kecamatan || 21} kecamatan.` }}
                         </p>
                     </div>
                     <div class="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
@@ -271,7 +271,7 @@ const goToDirectory = () => {
                             Akreditasi: <strong class="text-sky-700 dark:text-sky-400">{{ formatNumber(publicStats.badge_akreditasi) }}</strong>
                         </span>
                         <span class="font-bold text-[#1352B8] dark:text-blue-400 group-hover:translate-x-1 transition-transform">
-                            Buka Statistik &rarr;
+                            {{ $page.props.siteSettings?.public_feature_statistik_cta ?? 'Buka Statistik' }} &rarr;
                         </span>
                     </div>
                 </Link>
@@ -287,10 +287,10 @@ const goToDirectory = () => {
                             </svg>
                         </div>
                         <h2 class="text-xl font-extrabold text-[#082558] dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-400 transition">
-                            Direktori Data NPP
+                            {{ $page.props.siteSettings?.public_feature_npp_title ?? 'Direktori Data NPP' }}
                         </h2>
                         <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                            Telusuri direktori perpustakaan terverifikasi dengan pencarian kata kunci, filter kecamatan, jenis, status TPBIS, peringkat akreditasi, dan profil lengkap.
+                            {{ $page.props.siteSettings?.public_feature_npp_desc ?? 'Telusuri direktori perpustakaan terverifikasi dengan pencarian kata kunci, filter kecamatan, jenis, status TPBIS, peringkat akreditasi, dan profil lengkap.' }}
                         </p>
                     </div>
                     <div class="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
@@ -298,7 +298,7 @@ const goToDirectory = () => {
                             Terverifikasi: <strong class="text-emerald-700 dark:text-emerald-400">{{ formatNumber(publicStats.terverifikasi) }}</strong> unit
                         </span>
                         <span class="font-bold text-teal-700 dark:text-teal-400 group-hover:translate-x-1 transition-transform">
-                            Buka Data NPP &rarr;
+                            {{ $page.props.siteSettings?.public_feature_npp_cta ?? 'Buka Data NPP' }} &rarr;
                         </span>
                     </div>
                 </Link>
@@ -307,32 +307,32 @@ const goToDirectory = () => {
             <!-- Alur Pendataan -->
             <section class="space-y-6">
                 <div class="text-center max-w-2xl mx-auto">
-                    <h2 class="text-2xl font-extrabold text-[#082558] dark:text-white">Alur Pendataan &amp; Verifikasi NPP</h2>
+                    <h2 class="text-2xl font-extrabold text-[#082558] dark:text-white">{{ $page.props.siteSettings?.public_alur_title ?? 'Alur Pendataan & Verifikasi NPP' }}</h2>
                     <p class="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
-                        Proses terpadu sesuai standar pendataan Perpustakaan Nasional RI untuk seluruh unit perpustakaan di Kabupaten Magelang.
+                        {{ $page.props.siteSettings?.public_alur_subtitle ?? 'Proses terpadu sesuai standar pendataan Perpustakaan Nasional RI untuk seluruh unit perpustakaan di Kabupaten Magelang.' }}
                     </p>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm">
                         <div class="size-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#1352B8] dark:text-blue-300 font-extrabold flex items-center justify-center">01</div>
-                        <h3 class="mt-4 font-bold text-slate-900 dark:text-white">Pendaftaran Mandiri Mitra</h3>
+                        <h3 class="mt-4 font-bold text-slate-900 dark:text-white">{{ $page.props.siteSettings?.public_alur_1_title ?? 'Pendaftaran Mandiri Mitra' }}</h3>
                         <p class="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                            Pengelola mendaftar secara mandiri atau masuk menggunakan akun Google, melengkapi NPP 15–16 karakter, data pengelola, koleksi, anggota, dan mengunggah SK Pendirian.
+                            {{ $page.props.siteSettings?.public_alur_1_desc ?? 'Pengelola mendaftar secara mandiri atau masuk menggunakan akun Google, melengkapi NPP 15–16 karakter, data pengelola, koleksi, anggota, dan mengunggah SK Pendirian.' }}
                         </p>
                     </div>
                     <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm">
                         <div class="size-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-extrabold flex items-center justify-center">02</div>
-                        <h3 class="mt-4 font-bold text-slate-900 dark:text-white">Verifikasi, TPBIS &amp; Akreditasi</h3>
+                        <h3 class="mt-4 font-bold text-slate-900 dark:text-white">{{ $page.props.siteSettings?.public_alur_2_title ?? 'Verifikasi, TPBIS & Akreditasi' }}</h3>
                         <p class="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                            Admin Bidang Perpustakaan DISPUSPA memeriksa kelayakan dokumen serta mencatat status <strong>Sudah TPBIS</strong> dan <strong>Sudah Akreditasi</strong> beserta tahunnya.
+                            {{ $page.props.siteSettings?.public_alur_2_desc ?? 'Admin Bidang Perpustakaan DISPUSPA memeriksa kelayakan dokumen serta mencatat status Sudah TPBIS dan Sudah Akreditasi beserta tahunnya.' }}
                         </p>
                     </div>
                     <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-sm">
                         <div class="size-10 rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-extrabold flex items-center justify-center">03</div>
-                        <h3 class="mt-4 font-bold text-slate-900 dark:text-white">Pembaruan &amp; Rekap Bulanan</h3>
+                        <h3 class="mt-4 font-bold text-slate-900 dark:text-white">{{ $page.props.siteSettings?.public_alur_3_title ?? 'Pembaruan & Rekap Bulanan' }}</h3>
                         <p class="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                            Mitra memperbarui profil koleksi, anggota, serta menginput rekap jumlah kunjungan setiap 1 bulan sekali untuk pelaporan daerah.
+                            {{ $page.props.siteSettings?.public_alur_3_desc ?? 'Mitra memperbarui profil koleksi, anggota, serta menginput rekap jumlah kunjungan setiap 1 bulan sekali untuk pelaporan daerah.' }}
                         </p>
                     </div>
                 </div>

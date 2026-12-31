@@ -155,7 +155,7 @@ const resetFilters = () => {
 
 <template>
     <PublicLayout
-        title="Direktori Data NPP Perpustakaan"
+        :title="$page.props.siteSettings?.public_npp_title ?? 'Direktori Data NPP Perpustakaan'"
         :can-login="canLogin"
         :can-register="canRegister"
         :kecamatan-count="publicStats.kecamatan || 21"
@@ -166,13 +166,13 @@ const resetFilters = () => {
             <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div class="max-w-2xl space-y-3">
                     <div class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-teal-200 ring-1 ring-white/20">
-                        Direktori Resmi &middot; {{ formatNumber(publicStats.terverifikasi) }} Terverifikasi
+                        {{ $page.props.siteSettings?.public_npp_badge ?? 'Direktori Resmi' }} &middot; {{ formatNumber(publicStats.terverifikasi) }} Terverifikasi
                     </div>
                     <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                        Direktori Data NPP Kabupaten Magelang
+                        {{ $page.props.siteSettings?.public_npp_title ?? 'Direktori Data NPP Kabupaten Magelang' }}
                     </h1>
                     <p class="text-sm sm:text-base text-blue-100 leading-relaxed">
-                        Telusuri profil lengkap perpustakaan terverifikasi berdasarkan NPP, nama, alamat, kecamatan, jenis perpustakaan, status TPBIS/Akreditasi, serta peringkat akreditasi.
+                        {{ $page.props.siteSettings?.public_npp_desc ?? 'Telusuri profil lengkap perpustakaan terverifikasi berdasarkan NPP, nama, alamat, kecamatan, jenis perpustakaan, status TPBIS/Akreditasi, serta peringkat akreditasi.' }}
                     </p>
                 </div>
                 <div class="flex flex-wrap gap-3 shrink-0">
@@ -180,7 +180,7 @@ const resetFilters = () => {
                         :href="route('statistik.index')"
                         class="inline-flex items-center gap-2 rounded-xl bg-white/15 px-5 py-2.5 text-sm font-semibold text-white ring-1 ring-white/30 hover:bg-white/25 transition"
                     >
-                        Lihat Statistik Lengkap &rarr;
+                        {{ $page.props.siteSettings?.public_npp_cta ?? 'Lihat Statistik Lengkap' }} &rarr;
                     </Link>
                 </div>
             </div>
@@ -194,7 +194,7 @@ const resetFilters = () => {
                         <input
                             :value="search"
                             type="text"
-                            placeholder="Cari nama perpustakaan, NPP, desa, atau alamat..."
+                            :placeholder="$page.props.siteSettings?.public_npp_search_placeholder ?? 'Cari nama perpustakaan, NPP, desa, atau alamat...'"
                             class="w-full rounded-xl border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:border-[#1352B8] focus:ring-[#1352B8] ps-10 py-2.5 uppercase"
                             @input="onSearchInput"
                         >
@@ -291,7 +291,7 @@ const resetFilters = () => {
                                 Predikat: {{ akreditasiOptions.find(o => o.value === akreditasi)?.label ?? akreditasi }}
                             </span>
                             <span v-if="!hasActiveFilters" class="text-slate-500 dark:text-slate-400">
-                                Gunakan filter di atas untuk mempersempit daftar perpustakaan terverifikasi.
+                                {{ $page.props.siteSettings?.public_npp_filter_hint ?? 'Gunakan filter di atas untuk mempersempit daftar perpustakaan terverifikasi.' }}
                             </span>
                         </div>
 
@@ -328,7 +328,7 @@ const resetFilters = () => {
 
                 <div v-if="!directory.data || directory.data.length === 0" class="px-6 py-16 text-center">
                     <p class="text-sm font-medium text-slate-700 dark:text-slate-300">
-                        Tidak ditemukan perpustakaan terverifikasi yang sesuai dengan filter pencarian Anda.
+                        {{ $page.props.siteSettings?.public_npp_empty_text ?? 'Tidak ditemukan perpustakaan terverifikasi yang sesuai dengan filter pencarian Anda.' }}
                     </p>
                     <button
                         v-if="hasActiveFilters"

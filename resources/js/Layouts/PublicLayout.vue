@@ -45,7 +45,7 @@ const mobileNavLinkClass = (active) =>
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span class="font-medium text-white">
-                        Portal Resmi Pendataan Perpustakaan Berbasis NPP
+                        {{ $page.props.siteSettings?.public_topbar_text ?? 'Portal Resmi Pendataan Perpustakaan Berbasis NPP' }}
                     </span>
                     <span v-if="$page.props.siteSettings?.kontak_email" class="hidden sm:inline text-slate-300">
                         {{ $page.props.siteSettings.kontak_email }}
@@ -56,7 +56,7 @@ const mobileNavLinkClass = (active) =>
                 </div>
                 <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-teal-200">
                     <span class="size-1.5 rounded-full bg-emerald-400" />
-                    Kabupaten Magelang &middot; {{ kecamatanCount || 21 }} Kecamatan
+                    {{ $page.props.siteSettings?.public_topbar_wilayah ?? 'Kabupaten Magelang' }} &middot; {{ kecamatanCount || 21 }} Kecamatan
                 </span>
             </div>
         </div>
@@ -83,28 +83,28 @@ const mobileNavLinkClass = (active) =>
                         class="transition-colors"
                         :class="navLinkClass(route().current('welcome'))"
                     >
-                        Beranda
+                        {{ $page.props.siteSettings?.public_nav_beranda ?? 'Beranda' }}
                     </Link>
                     <Link
                         :href="route('statistik.index')"
                         class="transition-colors"
                         :class="navLinkClass(route().current('statistik.*'))"
                     >
-                        Statistik
+                        {{ $page.props.siteSettings?.public_nav_statistik ?? 'Statistik' }}
                     </Link>
                     <Link
                         :href="route('data-npp.index')"
                         class="transition-colors"
                         :class="navLinkClass(route().current('data-npp.*'))"
                     >
-                        Data NPP
+                        {{ $page.props.siteSettings?.public_nav_data_npp ?? 'Data NPP' }}
                     </Link>
                     <Link
                         :href="route('kalender-event.index')"
                         class="transition-colors"
                         :class="navLinkClass(route().current('kalender-event.*'))"
                     >
-                        Kalender Event
+                        {{ $page.props.siteSettings?.public_nav_kalender ?? 'Kalender Event' }}
                     </Link>
                 </nav>
 
@@ -118,21 +118,21 @@ const mobileNavLinkClass = (active) =>
                             :href="route('dashboard')"
                             class="inline-flex items-center gap-1.5 rounded-lg bg-[#1352B8] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#0B3B8C] transition"
                         >
-                            Buka Dashboard
+                            {{ $page.props.siteSettings?.public_btn_dashboard ?? 'Buka Dashboard' }}
                         </Link>
                         <template v-else>
                             <a
                                 :href="route('login')"
                                 class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-semibold text-[#0B3B8C] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 transition"
                             >
-                                Masuk
+                                {{ $page.props.siteSettings?.public_btn_masuk ?? 'Masuk' }}
                             </a>
                             <a
                                 v-if="canRegister"
                                 :href="route('register')"
                                 class="inline-flex items-center rounded-lg bg-[#1352B8] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#0B3B8C] transition"
                             >
-                                Daftar Mitra
+                                {{ $page.props.siteSettings?.public_btn_daftar ?? 'Daftar Mitra' }}
                             </a>
                         </template>
                     </div>
@@ -163,7 +163,7 @@ const mobileNavLinkClass = (active) =>
                     :class="mobileNavLinkClass(route().current('welcome'))"
                     @click="mobileMenuOpen = false"
                 >
-                    Beranda
+                    {{ $page.props.siteSettings?.public_nav_beranda ?? 'Beranda' }}
                 </Link>
                 <Link
                     :href="route('statistik.index')"
@@ -171,7 +171,7 @@ const mobileNavLinkClass = (active) =>
                     :class="mobileNavLinkClass(route().current('statistik.*'))"
                     @click="mobileMenuOpen = false"
                 >
-                    Statistik
+                    {{ $page.props.siteSettings?.public_nav_statistik ?? 'Statistik' }}
                 </Link>
                 <Link
                     :href="route('data-npp.index')"
@@ -179,7 +179,7 @@ const mobileNavLinkClass = (active) =>
                     :class="mobileNavLinkClass(route().current('data-npp.*'))"
                     @click="mobileMenuOpen = false"
                 >
-                    Data NPP
+                    {{ $page.props.siteSettings?.public_nav_data_npp ?? 'Data NPP' }}
                 </Link>
                 <Link
                     :href="route('kalender-event.index')"
@@ -187,7 +187,7 @@ const mobileNavLinkClass = (active) =>
                     :class="mobileNavLinkClass(route().current('kalender-event.*'))"
                     @click="mobileMenuOpen = false"
                 >
-                    Kalender Event
+                    {{ $page.props.siteSettings?.public_nav_kalender ?? 'Kalender Event' }}
                 </Link>
 
                 <div v-if="canLogin" class="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2 sm:hidden">
@@ -197,7 +197,7 @@ const mobileNavLinkClass = (active) =>
                         class="w-full text-center rounded-lg bg-[#1352B8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0B3B8C] transition"
                         @click="mobileMenuOpen = false"
                     >
-                        Buka Dashboard
+                        {{ $page.props.siteSettings?.public_btn_dashboard ?? 'Buka Dashboard' }}
                     </Link>
                     <template v-else>
                         <a
@@ -205,7 +205,7 @@ const mobileNavLinkClass = (active) =>
                             class="w-full text-center rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-[#0B3B8C] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 transition"
                             @click="mobileMenuOpen = false"
                         >
-                            Masuk
+                            {{ $page.props.siteSettings?.public_btn_masuk ?? 'Masuk' }}
                         </a>
                         <a
                             v-if="canRegister"
@@ -213,7 +213,7 @@ const mobileNavLinkClass = (active) =>
                             class="w-full text-center rounded-lg bg-[#1352B8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0B3B8C] transition"
                             @click="mobileMenuOpen = false"
                         >
-                            Daftar Mitra
+                            {{ $page.props.siteSettings?.public_btn_daftar ?? 'Daftar Mitra' }}
                         </a>
                     </template>
                 </div>
@@ -236,16 +236,16 @@ const mobileNavLinkClass = (active) =>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-center gap-4 text-slate-300">
-                    <Link :href="route('welcome')" class="hover:text-white transition">Beranda</Link>
-                    <Link :href="route('statistik.index')" class="hover:text-white transition">Statistik</Link>
-                    <Link :href="route('data-npp.index')" class="hover:text-white transition">Data NPP</Link>
-                    <Link :href="route('kalender-event.index')" class="hover:text-white transition">Kalender Event</Link>
+                    <Link :href="route('welcome')" class="hover:text-white transition">{{ $page.props.siteSettings?.public_nav_beranda ?? 'Beranda' }}</Link>
+                    <Link :href="route('statistik.index')" class="hover:text-white transition">{{ $page.props.siteSettings?.public_nav_statistik ?? 'Statistik' }}</Link>
+                    <Link :href="route('data-npp.index')" class="hover:text-white transition">{{ $page.props.siteSettings?.public_nav_data_npp ?? 'Data NPP' }}</Link>
+                    <Link :href="route('kalender-event.index')" class="hover:text-white transition">{{ $page.props.siteSettings?.public_nav_kalender ?? 'Kalender Event' }}</Link>
                 </div>
                 <div class="text-center sm:text-right space-y-0.5 text-slate-400">
                     <div>
                         {{ [$page.props.siteSettings?.kontak_alamat, $page.props.siteSettings?.kontak_email, $page.props.siteSettings?.kontak_telepon].filter(Boolean).join(' • ') }}
                     </div>
-                    <div>&copy; {{ new Date().getFullYear() }} {{ $page.props.siteSettings?.instansi_nama ?? 'DISPUSPA Kabupaten Magelang' }}. Seluruh hak cipta dilindungi.</div>
+                    <div>&copy; {{ new Date().getFullYear() }} {{ $page.props.siteSettings?.instansi_nama ?? 'DISPUSPA Kabupaten Magelang' }}. {{ $page.props.siteSettings?.public_footer_copyright ?? 'Seluruh hak cipta dilindungi.' }}</div>
                 </div>
             </div>
         </footer>

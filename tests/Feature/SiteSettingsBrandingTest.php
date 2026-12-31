@@ -128,3 +128,60 @@ test('site settings cache returns plain scalar array with serializable classes d
         Cache::purge('file');
     }
 });
+
+test('superadmin can edit all public frontend copy preserving natural casing and normalize command skips public keys', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+
+    $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
+
+    $customCopy = [
+        'public_topbar_text' => 'Portal Resmi Literasi Kabupaten Magelang',
+        'public_nav_beranda' => 'Halaman Utama',
+        'public_search_title' => 'Cari Perpustakaan Terdekat',
+        'public_alur_title' => 'Tahapan Pendaftaran NPP',
+        'public_statistik_title' => 'Data Statistik Perpustakaan',
+        'public_npp_title' => 'Daftar Direktori Perpustakaan',
+        'public_event_title' => 'Agenda Kegiatan Literasi',
+        'public_footer_copyright' => 'Hak cipta resmi DISPUSPA.',
+    ];
+
+    $this->actingAs($superadmin, 'sanctum')
+        ->put(route('superadmin.settings.update'), baseSiteSettingsPayload($customCopy))
+        ->assertRedirect(route('superadmin.settings.edit'));
+
+    // Ensure normalize-uppercase keeps natural casing for public_* keys
+    $this->artisan('sitemo:normalize-uppercase')->assertSuccessful();
+
+    foreach ($customCopy as $key => $value) {
+        expect(DB::table('site_settings')->where('key', $key)->value('value'))->toBe($value);
+    }
+
+    // Verify all public pages receive the updated siteSettings values
+    $this->get('/')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('siteSettings.public_topbar_text', $customCopy['public_topbar_text'])
+            ->where('siteSettings.public_nav_beranda', $customCopy['public_nav_beranda'])
+            ->where('siteSettings.public_search_title', $customCopy['public_search_title'])
+            ->where('siteSettings.public_alur_title', $customCopy['public_alur_title'])
+            ->where('siteSettings.public_footer_copyright', $customCopy['public_footer_copyright'])
+        );
+
+    $this->get(route('statistik.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('siteSettings.public_statistik_title', $customCopy['public_statistik_title'])
+        );
+
+    $this->get(route('data-npp.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('siteSettings.public_npp_title', $customCopy['public_npp_title'])
+        );
+
+    $this->get(route('kalender-event.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('siteSettings.public_event_title', $customCopy['public_event_title'])
+        );
+});

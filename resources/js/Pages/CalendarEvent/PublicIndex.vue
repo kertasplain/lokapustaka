@@ -173,7 +173,7 @@ const applyFilters = () => {
 
 <template>
     <PublicLayout
-        title="Calendar of Event"
+        :title="$page.props.siteSettings?.public_event_title ?? 'Calendar of Event'"
         :can-login="canLogin"
         :can-register="canRegister"
         :kecamatan-count="kecamatanCount"
@@ -183,13 +183,13 @@ const applyFilters = () => {
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
                 <div>
                     <span class="inline-flex items-center gap-2 rounded-full bg-white/10 ring-1 ring-white/20 px-3 py-1 text-xs font-semibold text-teal-200">
-                        Agenda Literasi &amp; Kegiatan
+                        {{ $page.props.siteSettings?.public_event_badge ?? 'Agenda Literasi & Kegiatan' }}
                     </span>
                     <h1 class="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight">
-                        Calendar of Event
+                        {{ $page.props.siteSettings?.public_event_title ?? 'Calendar of Event' }}
                     </h1>
                     <p class="mt-2 max-w-2xl text-sm sm:text-base text-blue-100">
-                        Jadwal kegiatan, pelatihan, lomba, pameran, dan agenda literasi perpustakaan Kabupaten Magelang.
+                        {{ $page.props.siteSettings?.public_event_desc ?? 'Jadwal kegiatan, pelatihan, lomba, pameran, dan agenda literasi perpustakaan Kabupaten Magelang.' }}
                     </p>
                 </div>
 
@@ -220,7 +220,7 @@ const applyFilters = () => {
                 <input
                     v-model="search"
                     type="text"
-                    placeholder="Cari nama kegiatan, lokasi, atau penyelenggara..."
+                    :placeholder="$page.props.siteSettings?.public_event_search_placeholder ?? 'Cari nama kegiatan, lokasi, atau penyelenggara...'"
                     class="flex-1 rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-800 dark:text-slate-100 focus:border-[#1352B8] focus:ring-[#1352B8]"
                 >
                 <select
@@ -316,12 +316,12 @@ const applyFilters = () => {
                 <!-- Upcoming Events Sidebar -->
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
                     <div class="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800">
-                        <h2 class="text-base font-extrabold text-[#082558] dark:text-white">Agenda Akan Datang</h2>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Klik agenda untuk melihat detail lengkap.</p>
+                        <h2 class="text-base font-extrabold text-[#082558] dark:text-white">{{ $page.props.siteSettings?.public_event_upcoming_title ?? 'Agenda Akan Datang' }}</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">{{ $page.props.siteSettings?.public_event_upcoming_desc ?? 'Klik agenda untuk melihat detail lengkap.' }}</p>
                     </div>
 
                     <div v-if="upcomingEvents.length === 0" class="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                        Belum ada agenda mendatang yang dijadwalkan.
+                        {{ $page.props.siteSettings?.public_event_empty_text ?? 'Belum ada agenda mendatang yang dijadwalkan.' }}
                     </div>
 
                     <div v-else class="divide-y divide-slate-200/70 dark:divide-slate-800 max-h-[620px] overflow-y-auto">

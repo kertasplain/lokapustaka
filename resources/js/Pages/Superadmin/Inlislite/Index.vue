@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import InputError from '@/Components/InputError.vue';
@@ -60,13 +60,39 @@ const tabButtonClass = (id) =>
         : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
 
 const placeholders = [
-    { key: '{nama_instansi}', desc: 'Nama instansi' },
-    { key: '{nama_anggota}', desc: 'Nama peminjam' },
+    { key: '{nama_instansi}', desc: 'Nama instansi perpustakaan' },
+    { key: '{salam_waktu}', desc: 'Sapaan otomatis WIB (Selamat pagi/siang/sore/malam)' },
+    { key: '{nama_anggota}', desc: 'Nama lengkap peminjam' },
     { key: '{nomor_anggota}', desc: 'Nomor anggota INLISLite' },
+    { key: '{sisa_hari}', desc: 'Keterangan waktu relatif (hari ini/besok/lusa/dll.)' },
+    { key: '{hari_jatuh_tempo}', desc: 'Hari & tanggal lengkap (contoh: Jumat, 1 Januari 2027)' },
+    { key: '{tanggal_jatuh_tempo}', desc: 'Tanggal jatuh tempo ringkas (dd/mm/yyyy)' },
     { key: '{tanggal_pinjam}', desc: 'Tanggal peminjaman buku (dd/mm/yyyy)' },
-    { key: '{tanggal_jatuh_tempo}', desc: 'Tanggal jatuh tempo (dd/mm/yyyy)' },
     { key: '{jumlah_buku}', desc: 'Jumlah buku jatuh tempo' },
     { key: '{daftar_buku}', desc: 'Daftar judul buku & barcode' },
+    { key: '{alamat_perpustakaan}', desc: 'Alamat perpustakaan dari Pengaturan Website' },
+    { key: '{telepon_perpustakaan}', desc: 'Nomor telepon perpustakaan' },
+    { key: '{email_perpustakaan}', desc: 'Alamat email perpustakaan' },
+    { key: '{website}', desc: 'Alamat URL website portal' },
+];
+
+const whatsappEmojis = [
+    { char: '📚', label: 'Buku' },
+    { char: '📖', label: 'Buku terbuka' },
+    { char: '👋', label: 'Sapaan' },
+    { char: '😊', label: 'Senyum ramah' },
+    { char: '✨', label: 'Semangat' },
+    { char: '🙌', label: 'Apresiasi' },
+    { char: '🌟', label: 'Bintang' },
+    { char: '📅', label: 'Kalender' },
+    { char: '⏰', label: 'Pengingat' },
+    { char: '🔔', label: 'Lonceng' },
+    { char: '✅', label: 'Selesai' },
+    { char: '📍', label: 'Lokasi' },
+    { char: '📞', label: 'Telepon' },
+    { char: '💡', label: 'Tips' },
+    { char: '🎉', label: 'Ceria' },
+    { char: '🙏', label: 'Terima kasih' },
 ];
 
 const dailyReportPlaceholders = [
@@ -150,6 +176,7 @@ const runSyncData = () => {
 const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 
 const copiedKey = ref('');
+const reminderTemplateEl = ref(null);
 const testingConnection = ref(false);
 const testResult = ref(null);
 
@@ -160,16 +187,80 @@ const previewError = ref('');
 const sendingReminder = ref(false);
 const forceResend = ref(false);
 
-const insertPlaceholder = (key) => {
+const insertAtReminderCursor = async (snippet, confirmKey = null) => {
+    const el = reminderTemplateEl.value;
     const current = form.inlislite_message_template || '';
-    form.inlislite_message_template = current ? `${current} ${key}` : key;
-    copiedKey.value = key;
-    setTimeout(() => {
-        if (copiedKey.value === key) {
-            copiedKey.value = '';
-        }
-    }, 1500);
+
+    if (el && typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number') {
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        form.inlislite_message_template = current.slice(0, start) + snippet + current.slice(end);
+        await nextTick();
+        el.focus();
+        const nextPos = start + snippet.length;
+        el.setSelectionRange(nextPos, nextPos);
+    } else {
+        form.inlislite_message_template = current ? `${current}${snippet}` : snippet;
+    }
+
+    if (confirmKey) {
+        copiedKey.value = confirmKey;
+        setTimeout(() => {
+            if (copiedKey.value === confirmKey) {
+                copiedKey.value = '';
+            }
+        }, 1200);
+    }
 };
+
+const insertPlaceholder = (key) => insertAtReminderCursor(key, key);
+const insertEmoji = (emoji) => insertAtReminderCursor(emoji);
+
+const escapeHtml = (str) =>
+    String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+
+const previewMessageHtml = computed(() => {
+    const sample = {
+        '{nama_instansi}': 'DISPUSPA KABUPATEN MAGELANG',
+        '{salam_waktu}': 'Selamat pagi',
+        '{nama_anggota}': 'Budi Santoso',
+        '{nomor_anggota}': '23041500012',
+        '{sisa_hari}': 'besok',
+        '{hari_jatuh_tempo}': 'Jumat, 1 Januari 2027',
+        '{tanggal_jatuh_tempo}': '01/01/2027',
+        '{tanggal_pinjam}': '25/12/2026',
+        '{jumlah_buku}': '2',
+        '{daftar_buku}': '1. Laskar Pelangi (Barcode: 0001234, Tgl Pinjam: 25/12/2026)\n2. Negeri 5 Menara (Barcode: 0005678, Tgl Pinjam: 25/12/2026)',
+        '{alamat_perpustakaan}': 'Jl. Letnan Tukiyat No. 2, Kota Mungkid, Kab. Magelang',
+        '{telepon_perpustakaan}': '(0293) 788240',
+        '{email_perpustakaan}': 'dispuspa@magelangkab.go.id',
+        '{website}': 'https://lokapustaka.dispuspa.my.id',
+    };
+
+    let text = form.inlislite_message_template || '';
+    for (const [token, value] of Object.entries(sample)) {
+        text = text.split(token).join(value);
+    }
+
+    let safe = escapeHtml(text);
+    safe = safe.replace(/\*([^*\n]+)\*/g, '<strong class="font-bold text-slate-900 dark:text-white">$1</strong>');
+    safe = safe.replace(/_([^_\n]+)_/g, '<em class="italic">$1</em>');
+    return safe.replace(/\n/g, '<br>');
+});
+
+const previewSummary = computed(() => {
+    const items = previewData.value?.items ?? [];
+    return {
+        ready: items.filter((i) => !i.already_sent && i.has_valid_phone).length,
+        alreadySent: items.filter((i) => i.already_sent).length,
+        invalidPhone: items.filter((i) => !i.has_valid_phone).length,
+    };
+});
 
 const resetTemplate = () => {
     form.inlislite_message_template = props.inlislite?.default_template ?? '';
@@ -381,24 +472,83 @@ const sendNow = () => {
                         <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
                             <div>
                                 <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                                    Jadwal H-1, Sinkronisasi &amp; Koneksi INLISLite v3.3
+                                    Koneksi &amp; Jadwal INLISLite v3.3
                                 </h3>
                                 <p class="text-xs text-slate-500 dark:text-slate-400">
-                                    Seluruh kredensial SSH dan database disimpan di file <code>.env</code> server.
+                                    Status koneksi server INLISLite, jadwal pengingat H-1, dan sinkronisasi otomatis.
                                 </p>
                             </div>
-                            <SecondaryButton
-                                v-if="inlislite.is_configured"
-                                type="button"
-                                class="!py-1.5 !px-3 !text-xs"
-                                :disabled="testingConnection"
-                                @click="runTestConnection"
-                            >
-                                {{ testingConnection ? 'Menguji...' : 'Uji Koneksi SSH & DB' }}
-                            </SecondaryButton>
+                            <span class="inline-flex items-center rounded-full bg-blue-50 dark:bg-blue-950/60 ring-1 ring-inset ring-blue-600/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#1352B8] dark:text-blue-300">
+                                Dikelola di .env
+                            </span>
                         </div>
 
                         <div class="p-6 space-y-5">
+                            <!-- Kartu Status Koneksi Server INLISLite (selaras dengan kartu GOWA) -->
+                            <div
+                                class="rounded-xl border p-4"
+                                :class="inlislite.is_configured
+                                    ? 'border-emerald-200 dark:border-emerald-800/80 bg-gradient-to-r from-emerald-50/90 to-teal-50/60 dark:from-emerald-950/40 dark:to-teal-950/30'
+                                    : 'border-amber-200 dark:border-amber-800/80 bg-gradient-to-r from-amber-50/90 to-orange-50/50 dark:from-amber-950/40 dark:to-orange-950/20'"
+                            >
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div class="flex items-center gap-3.5 min-w-0">
+                                        <div
+                                            class="size-11 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm"
+                                            :class="inlislite.is_configured ? 'bg-emerald-500' : 'bg-amber-500'"
+                                        >
+                                            <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 0 1-3-3m3 3a3 3 0 1 0 0 6h13.5a3 3 0 1 0 0-6m-16.5-3a3 3 0 0 1 3-3h13.5a3 3 0 0 1 3 3m-19.5 0a4.5 4.5 0 0 1 .9-2.7L5.737 5.1a3.375 3.375 0 0 1 2.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 0 1 .9 2.7m0 0a3 3 0 0 1-3 3m0 3h.008v.008h-.008v-.008Zm0-6h.008v.008h-.008v-.008Zm-3 6h.008v.008h-.008v-.008Zm0-6h.008v.008h-.008v-.008Z" />
+                                            </svg>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span
+                                                    class="text-base font-extrabold leading-tight"
+                                                    :class="inlislite.is_configured ? 'text-emerald-900 dark:text-emerald-200' : 'text-amber-900 dark:text-amber-200'"
+                                                >
+                                                    Server INLISLite v3.3
+                                                </span>
+                                                <span
+                                                    class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                                                    :class="inlislite.is_configured
+                                                        ? 'bg-emerald-100 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-200'
+                                                        : 'bg-amber-100 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200'"
+                                                >
+                                                    <span class="size-1.5 rounded-full" :class="inlislite.is_configured ? 'bg-emerald-500' : 'bg-amber-500'" />
+                                                    {{ inlislite.is_configured ? 'Siap Digunakan' : 'Belum Lengkap' }}
+                                                </span>
+                                            </div>
+                                            <div class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                                                SSH ({{ inlislite.ssh_auth_type_label || 'Password SSH' }}):
+                                                <strong :class="(inlislite.ssh_ready ?? (inlislite.has_ssh_host && inlislite.has_ssh_username && inlislite.has_ssh_auth)) ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'">
+                                                    {{ (inlislite.ssh_ready ?? (inlislite.has_ssh_host && inlislite.has_ssh_username && inlislite.has_ssh_auth)) ? 'Tersimpan' : 'Belum' }}
+                                                </strong>
+                                                <span class="mx-1.5 text-slate-400">&middot;</span>
+                                                Database MySQL:
+                                                <strong :class="(inlislite.db_ready ?? (inlislite.has_db_host && inlislite.has_db_database && inlislite.has_db_username)) ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'">
+                                                    {{ (inlislite.db_ready ?? (inlislite.has_db_host && inlislite.has_db_database && inlislite.has_db_username)) ? 'Tersimpan' : 'Belum' }}
+                                                </strong>
+                                                <span class="mx-1.5 text-slate-400">&middot;</span>
+                                                <span class="text-[11px] text-slate-500 dark:text-slate-400">Dikelola melalui file .env server</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center gap-2 shrink-0 sm:justify-end">
+                                        <SecondaryButton
+                                            v-if="inlislite.is_configured"
+                                            type="button"
+                                            class="!py-1.5 !px-3 !text-xs"
+                                            :disabled="testingConnection"
+                                            @click="runTestConnection"
+                                        >
+                                            {{ testingConnection ? 'Menguji...' : 'Uji Koneksi' }}
+                                        </SecondaryButton>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div
                                 v-if="testResult"
                                 class="rounded-xl border p-3.5 text-xs"
@@ -409,210 +559,151 @@ const sendNow = () => {
                                 {{ testResult.message }}
                             </div>
 
-                            <label class="flex items-start gap-3 rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/50 dark:bg-blue-950/30 p-4 cursor-pointer">
-                                <input
-                                    id="inlislite_enabled"
-                                    v-model="form.inlislite_enabled"
-                                    type="checkbox"
-                                    class="mt-0.5 rounded border-slate-300 text-[#1352B8] focus:ring-[#1352B8]"
-                                >
-                                <div class="text-xs">
-                                    <div class="font-bold text-[#082558] dark:text-blue-100">Aktifkan Pengiriman Reminder Otomatis Harian</div>
-                                    <div class="text-slate-600 dark:text-slate-400 mt-0.5">
-                                        Berjalan melalui scheduler Laravel setiap hari pada jam kirim WIB di bawah ini. Pengirim WhatsApp: <strong>{{ gowaPhone || (gowaReady ? 'GOWA Terkonfigurasi' : 'Belum diatur') }}</strong>.
-                                    </div>
-                                </div>
-                            </label>
-
-                            <label class="flex items-start gap-3 rounded-xl border border-teal-200 dark:border-teal-800/70 bg-teal-50/50 dark:bg-teal-950/30 p-4 cursor-pointer">
-                                <input
-                                    id="inlislite_sync_enabled"
-                                    v-model="form.inlislite_sync_enabled"
-                                    type="checkbox"
-                                    class="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-600"
-                                >
-                                <div class="text-xs">
-                                    <div class="font-bold text-[#082558] dark:text-teal-100">Aktifkan Sinkronisasi Otomatis Data DINAS PERPUSTAKAAN DAN KEARSIPAN KABUPATEN MAGELANG</div>
-                                    <div class="text-slate-600 dark:text-slate-400 mt-0.5">
-                                        Menarik data pengunjung, koleksi judul/eksemplar/digital, anggota, dan rekap bulanan dari INLISLite v3.3 secara otomatis <strong>setiap interval 30 menit</strong> (menit :00 dan :30 WIB).
-                                    </div>
-                                </div>
-                            </label>
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <InputLabel value="Perpustakaan Target di SITEMO" />
-                                    <div
-                                        v-if="targetPerpustakaan"
-                                        class="mt-1 rounded-lg border border-teal-200 dark:border-teal-800/70 bg-teal-50/50 dark:bg-teal-950/30 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
-                                    >
-                                        <div class="min-w-0">
-                                            <div class="font-bold text-[#082558] dark:text-white truncate">{{ targetPerpustakaan.nama }}</div>
-                                            <div class="font-mono text-[11px] text-[#1352B8] dark:text-blue-400">NPP: {{ targetPerpustakaan.npp }}</div>
-                                        </div>
-                                        <Link
-                                            :href="route('superadmin.perpustakaan.show', targetPerpustakaan.id)"
-                                            class="font-semibold text-[#1352B8] dark:text-blue-400 hover:underline shrink-0"
-                                        >
-                                            Lihat Profil &rarr;
-                                        </Link>
-                                    </div>
-                                    <div
-                                        v-else
-                                        class="mt-1 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300"
-                                    >
-                                        Data DINAS PERPUSTAKAAN DAN KEARSIPAN KABUPATEN MAGELANG (NPP 3308083E1019857) belum ditemukan di database SITEMO.
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <InputLabel for="inlislite_sync_months" value="Rentang Rekap Kunjungan Bulanan (Bulan)" />
-                                    <TextInput
-                                        id="inlislite_sync_months"
-                                        v-model="form.inlislite_sync_months"
-                                        :uppercase="false"
-                                        type="number"
-                                        min="1"
-                                        max="24"
-                                        class="mt-1 block w-full"
-                                    />
-                                    <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                        Jumlah bulan terakhir yang di-sinkronkan ke tabel rekap kunjungan bulanan (1–24 bulan).
-                                    </p>
-                                    <InputError :message="form.errors.inlislite_sync_months" class="mt-1" />
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <InputLabel for="inlislite_send_time" value="Jam Kirim Otomatis (WIB)" />
-                                    <TextInput
-                                        id="inlislite_send_time"
-                                        v-model="form.inlislite_send_time"
-                                        :uppercase="false"
-                                        type="time"
-                                        class="mt-1 block w-full"
-                                    />
-                                    <InputError :message="form.errors.inlislite_send_time" class="mt-1" />
-                                </div>
-
-                                <div>
-                                    <InputLabel for="inlislite_days_before" value="Jarak Pengingat (Hari Sebelum Jatuh Tempo)" />
-                                    <TextInput
-                                        id="inlislite_days_before"
-                                        v-model="form.inlislite_days_before"
-                                        :uppercase="false"
-                                        type="number"
-                                        min="1"
-                                        max="7"
-                                        class="mt-1 block w-full"
-                                    />
-                                    <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                        Isi <code>1</code> untuk pengingat <strong>H-1</strong> (besok jatuh tempo).
-                                    </p>
-                                    <InputError :message="form.errors.inlislite_days_before" class="mt-1" />
-                                </div>
-                            </div>
-
-                            <!-- Koneksi SSH & Database INLISLite v3.3 (.env only) -->
-                            <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div>
-                                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                            Status Koneksi SSH &amp; Database INLISLite v3.3 (.env)
-                                        </div>
-                                        <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                            Seluruh kredensial SSH dan database dikelola langsung melalui file <code>.env</code> server dan tidak pernah ditampilkan atau diubah lewat web panel.
+                            <!-- Toggle Switches -->
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 px-4 py-3.5">
+                                    <div class="min-w-0">
+                                        <label for="inlislite_enabled" class="text-sm font-bold text-[#082558] dark:text-white cursor-pointer">
+                                            Pengiriman Reminder Otomatis Harian
+                                        </label>
+                                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                            Kirim pengingat jatuh tempo via WhatsApp setiap hari. Pengirim: <strong>{{ gowaPhone || (gowaReady ? 'GOWA Terkonfigurasi' : 'Belum diatur') }}</strong>.
                                         </p>
                                     </div>
-                                    <span
-                                        class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset"
-                                        :class="inlislite.ssh_config_in_env && inlislite.db_config_in_env
-                                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20'
-                                            : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-amber-600/20'"
+                                    <button
+                                        id="inlislite_enabled"
+                                        type="button"
+                                        role="switch"
+                                        :aria-checked="form.inlislite_enabled"
+                                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#1352B8] focus:ring-offset-2 dark:focus:ring-offset-slate-900"
+                                        :class="form.inlislite_enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'"
+                                        @click="form.inlislite_enabled = !form.inlislite_enabled"
                                     >
-                                        {{ inlislite.ssh_config_in_env && inlislite.db_config_in_env ? 'Lengkap di .env' : 'Periksa File .env' }}
-                                    </span>
+                                        <span
+                                            aria-hidden="true"
+                                            class="pointer-events-none inline-block size-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                                            :class="form.inlislite_enabled ? 'translate-x-5' : 'translate-x-0'"
+                                        />
+                                    </button>
                                 </div>
 
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                                    <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2.5">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <span class="font-bold text-[#082558] dark:text-white">Koneksi SSH Server</span>
-                                            <span
-                                                class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                                                :class="inlislite.ssh_config_in_env
-                                                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                                                    : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'"
-                                            >
-                                                {{ inlislite.ssh_config_in_env ? 'Disimpan di .env' : 'Belum Lengkap' }}
-                                            </span>
-                                        </div>
-                                        <ul class="space-y-1.5 text-[11px]">
-                                            <li class="flex items-center justify-between gap-2">
-                                                <span class="font-mono text-slate-600 dark:text-slate-300">Host / IP SSH</span>
-                                                <span :class="inlislite.has_ssh_host ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
-                                                    {{ inlislite.has_ssh_host ? 'Tersimpan' : 'Kosong' }}
-                                                </span>
-                                            </li>
-                                            <li class="flex items-center justify-between gap-2">
-                                                <span class="font-mono text-slate-600 dark:text-slate-300">Username SSH</span>
-                                                <span :class="inlislite.has_ssh_username ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
-                                                    {{ inlislite.has_ssh_username ? 'Tersimpan' : 'Kosong' }}
-                                                </span>
-                                            </li>
-                                            <li class="flex items-center justify-between gap-2">
-                                                <span class="text-slate-600 dark:text-slate-300">Autentikasi ({{ inlislite.ssh_auth_type_label || 'Password SSH' }})</span>
-                                                <span :class="inlislite.has_ssh_auth ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
-                                                    {{ inlislite.has_ssh_auth ? 'Tersimpan' : 'Kosong' }}
-                                                </span>
-                                            </li>
-                                        </ul>
+                                <div class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 px-4 py-3.5">
+                                    <div class="min-w-0">
+                                        <label for="inlislite_sync_enabled" class="text-sm font-bold text-[#082558] dark:text-white cursor-pointer">
+                                            Sinkronisasi Otomatis Setiap 30 Menit
+                                        </label>
+                                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                            Perbarui data pengunjung, koleksi, anggota, dan rekap bulanan secara otomatis pada menit :00 dan :30 WIB.
+                                        </p>
+                                    </div>
+                                    <button
+                                        id="inlislite_sync_enabled"
+                                        type="button"
+                                        role="switch"
+                                        :aria-checked="form.inlislite_sync_enabled"
+                                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#1352B8] focus:ring-offset-2 dark:focus:ring-offset-slate-900"
+                                        :class="form.inlislite_sync_enabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'"
+                                        @click="form.inlislite_sync_enabled = !form.inlislite_sync_enabled"
+                                    >
+                                        <span
+                                            aria-hidden="true"
+                                            class="pointer-events-none inline-block size-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                                            :class="form.inlislite_sync_enabled ? 'translate-x-5' : 'translate-x-0'"
+                                        />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Sub-panel Jadwal & Target Sinkronisasi -->
+                            <div class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/40 dark:bg-slate-800/20 p-4 space-y-4">
+                                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                    Jadwal &amp; Target Sinkronisasi
+                                </div>
+
+                                <div
+                                    v-if="targetPerpustakaan"
+                                    class="rounded-lg border border-teal-200 dark:border-teal-800/70 bg-teal-50/50 dark:bg-teal-950/30 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                                >
+                                    <div class="min-w-0">
+                                        <div class="text-[10px] font-semibold uppercase tracking-wide text-teal-700 dark:text-teal-300">Perpustakaan Target</div>
+                                        <div class="font-bold text-[#082558] dark:text-white truncate">{{ targetPerpustakaan.nama }}</div>
+                                        <div class="font-mono text-[11px] text-[#1352B8] dark:text-blue-400">NPP: {{ targetPerpustakaan.npp }}</div>
+                                    </div>
+                                    <Link
+                                        :href="route('superadmin.perpustakaan.show', targetPerpustakaan.id)"
+                                        class="font-semibold text-[#1352B8] dark:text-blue-400 hover:underline shrink-0"
+                                    >
+                                        Lihat Profil &rarr;
+                                    </Link>
+                                </div>
+                                <div
+                                    v-else
+                                    class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300"
+                                >
+                                    Data DINAS PERPUSTAKAAN DAN KEARSIPAN KABUPATEN MAGELANG (NPP 3308083E1019857) belum ditemukan di database SITEMO.
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div>
+                                        <InputLabel for="inlislite_send_time" value="Jam Kirim Otomatis (WIB)" />
+                                        <TextInput
+                                            id="inlislite_send_time"
+                                            v-model="form.inlislite_send_time"
+                                            :uppercase="false"
+                                            type="time"
+                                            class="mt-1 block w-full text-xs"
+                                        />
+                                        <InputError :message="form.errors.inlislite_send_time" class="mt-1" />
                                     </div>
 
-                                    <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2.5">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <span class="font-bold text-[#082558] dark:text-white">Database MySQL / MariaDB</span>
-                                            <span
-                                                class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                                                :class="inlislite.db_config_in_env
-                                                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                                                    : 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'"
-                                            >
-                                                {{ inlislite.db_config_in_env ? 'Disimpan di .env' : 'Belum Lengkap' }}
-                                            </span>
-                                        </div>
-                                        <ul class="space-y-1.5 text-[11px]">
-                                            <li class="flex items-center justify-between gap-2">
-                                                <span class="text-slate-600 dark:text-slate-300">Host Database</span>
-                                                <span :class="inlislite.has_db_host ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
-                                                    {{ inlislite.has_db_host ? 'Tersimpan' : 'Kosong' }}
-                                                </span>
-                                            </li>
-                                            <li class="flex items-center justify-between gap-2">
-                                                <span class="text-slate-600 dark:text-slate-300">Nama Database</span>
-                                                <span :class="inlislite.has_db_database ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
-                                                    {{ inlislite.has_db_database ? 'Tersimpan' : 'Kosong' }}
-                                                </span>
-                                            </li>
-                                            <li class="flex items-center justify-between gap-2">
-                                                <span class="text-slate-600 dark:text-slate-300">Username Database</span>
-                                                <span :class="inlislite.has_db_username ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-rose-600 dark:text-rose-400 font-semibold'">
-                                                    {{ inlislite.has_db_username ? 'Tersimpan' : 'Kosong' }}
-                                                </span>
-                                            </li>
-                                            <li class="flex items-center justify-between gap-2">
-                                                <span class="text-slate-600 dark:text-slate-300">Password Database</span>
-                                                <span :class="inlislite.has_db_password ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-slate-500 dark:text-slate-400 font-medium'">
-                                                    {{ inlislite.has_db_password ? 'Tersimpan' : 'Kosong (Opsional)' }}
-                                                </span>
-                                            </li>
-                                        </ul>
+                                    <div>
+                                        <InputLabel for="inlislite_days_before" value="Jarak Pengingat (Hari)" />
+                                        <TextInput
+                                            id="inlislite_days_before"
+                                            v-model="form.inlislite_days_before"
+                                            :uppercase="false"
+                                            type="number"
+                                            min="1"
+                                            max="7"
+                                            class="mt-1 block w-full text-xs"
+                                        />
+                                        <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                            Isi <code>1</code> untuk H-1 (1–7 hari).
+                                        </p>
+                                        <InputError :message="form.errors.inlislite_days_before" class="mt-1" />
+                                    </div>
+
+                                    <div>
+                                        <InputLabel for="inlislite_sync_months" value="Rentang Rekap (Bulan)" />
+                                        <TextInput
+                                            id="inlislite_sync_months"
+                                            v-model="form.inlislite_sync_months"
+                                            :uppercase="false"
+                                            type="number"
+                                            min="1"
+                                            max="24"
+                                            class="mt-1 block w-full text-xs"
+                                        />
+                                        <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                            Rekap kunjungan terakhir (1–24 bulan).
+                                        </p>
+                                        <InputError :message="form.errors.inlislite_sync_months" class="mt-1" />
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Reminder:
+                                    <strong :class="form.inlislite_enabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'">
+                                        {{ form.inlislite_enabled ? 'Aktif' : 'Nonaktif' }}
+                                    </strong>
+                                    <span class="mx-1.5">&middot;</span>
+                                    Sinkron 30m:
+                                    <strong :class="form.inlislite_sync_enabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'">
+                                        {{ form.inlislite_sync_enabled ? 'Aktif' : 'Nonaktif' }}
+                                    </strong>
+                                </span>
                                 <PrimaryButton type="submit" :disabled="form.processing">
                                     Simpan Pengaturan INLISLite
                                 </PrimaryButton>
@@ -639,38 +730,93 @@ const sendNow = () => {
                             </SecondaryButton>
                         </div>
 
-                        <div class="p-6 space-y-4">
-                            <div>
-                                <TextareaInput
-                                    id="inlislite_message_template"
-                                    v-model="form.inlislite_message_template"
-                                    :uppercase="false"
-                                    rows="9"
-                                    class="mt-1 block w-full font-mono text-xs leading-relaxed"
-                                />
-                                <InputError :message="form.errors.inlislite_message_template" class="mt-1" />
-
-                                <div class="mt-3">
-                                    <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-                                        Variabel tersedia (klik untuk menyisipkan):
+                        <div class="p-6 space-y-5">
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                                <!-- Editor Kolom Kiri -->
+                                <div class="lg:col-span-7 space-y-3">
+                                    <!-- Bar Emoji WhatsApp -->
+                                    <div class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
+                                        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                                            Sisipkan Emoji (kompatibel WhatsApp):
+                                        </div>
+                                        <div class="flex flex-wrap gap-1">
+                                            <button
+                                                v-for="emoji in whatsappEmojis"
+                                                :key="emoji.char"
+                                                type="button"
+                                                :title="emoji.label"
+                                                class="size-8 rounded-lg border border-transparent hover:border-slate-200 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-700 text-base flex items-center justify-center transition"
+                                                @click="insertEmoji(emoji.char)"
+                                            >
+                                                {{ emoji.char }}
+                                            </button>
+                                        </div>
                                     </div>
-                                    <div class="flex flex-wrap gap-1.5">
-                                        <button
-                                            v-for="item in placeholders"
-                                            :key="item.key"
-                                            type="button"
-                                            :title="item.desc"
-                                            class="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1 text-[11px] font-mono text-[#1352B8] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700 transition"
-                                            @click="insertPlaceholder(item.key)"
-                                        >
-                                            <span>{{ item.key }}</span>
-                                            <span v-if="copiedKey === item.key" class="text-emerald-600 dark:text-emerald-400 font-sans font-semibold">✓</span>
-                                        </button>
+
+                                    <div>
+                                        <textarea
+                                            id="inlislite_message_template"
+                                            ref="reminderTemplateEl"
+                                            v-model="form.inlislite_message_template"
+                                            rows="14"
+                                            class="block w-full rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs leading-relaxed shadow-sm focus:border-[#1352B8] focus:ring-[#1352B8] font-mono"
+                                            placeholder="Tulis template pesan pengingat WhatsApp di sini..."
+                                        />
+                                        <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                                            <span>Format WhatsApp: <code>*tebal*</code>, <code>_miring_</code></span>
+                                            <span>{{ (form.inlislite_message_template || '').length }} karakter</span>
+                                        </div>
+                                        <InputError :message="form.errors.inlislite_message_template" class="mt-1" />
+                                    </div>
+
+                                    <div class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/30 p-3">
+                                        <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-2">
+                                            Variabel otomatis (klik untuk menyisipkan di posisi kursor):
+                                        </div>
+                                        <div class="flex flex-wrap gap-1.5">
+                                            <button
+                                                v-for="item in placeholders"
+                                                :key="item.key"
+                                                type="button"
+                                                :title="item.desc"
+                                                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-mono text-[#1352B8] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-700 transition"
+                                                @click="insertPlaceholder(item.key)"
+                                            >
+                                                <span>{{ item.key }}</span>
+                                                <span v-if="copiedKey === item.key" class="text-emerald-600 dark:text-emerald-400 font-sans font-semibold">✓</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Pratinjau Bubble WhatsApp Kolom Kanan -->
+                                <div class="lg:col-span-5">
+                                    <div class="rounded-2xl overflow-hidden border border-emerald-200/80 dark:border-emerald-900/60 shadow-sm">
+                                        <div class="bg-[#075E54] dark:bg-[#0B4F47] px-4 py-2.5 flex items-center gap-2.5 text-white">
+                                            <div class="size-8 rounded-full bg-white/20 flex items-center justify-center text-sm shrink-0">
+                                                📚
+                                            </div>
+                                            <div class="min-w-0 leading-tight">
+                                                <div class="text-xs font-bold truncate">DISPUSPA Kab. Magelang</div>
+                                                <div class="text-[10px] text-emerald-100">Pratinjau pesan WhatsApp (data contoh)</div>
+                                            </div>
+                                        </div>
+                                        <div class="bg-[#EFEAE2] dark:bg-slate-950 p-4 min-h-[260px]">
+                                            <div class="rounded-2xl rounded-tl-sm bg-[#D9FDD3] dark:bg-[#005C4B] text-slate-800 dark:text-slate-100 px-3.5 py-2.5 shadow-sm text-xs leading-relaxed break-words">
+                                                <div v-html="previewMessageHtml" />
+                                                <div class="mt-1.5 text-right text-[10px] text-slate-500 dark:text-emerald-200/70">
+                                                    07:30 ✓✓
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Simpan perubahan template agar langsung dipakai pada pengiriman otomatis berikutnya.
+                                </span>
                                 <PrimaryButton type="submit" :disabled="form.processing">
                                     Simpan Template Pengingat
                                 </PrimaryButton>
@@ -900,31 +1046,38 @@ const sendNow = () => {
                     v-show="activeTab === 'reminder'"
                     class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
                 >
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
-                        <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                            Pratinjau Peminjaman Jatuh Tempo H-1 &amp; Kirim Sekarang
-                        </h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">
-                            Muat daftar peminjam jatuh tempo langsung dari INLISLite v3.3 sebelum mengirim pengingat melalui GOWA.
-                        </p>
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
+                        <div>
+                            <h3 class="text-base font-bold text-[#082558] dark:text-white">
+                                Pratinjau Peminjaman Jatuh Tempo H-1 &amp; Kirim Sekarang
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                Muat daftar peminjam jatuh tempo langsung dari INLISLite v3.3 sebelum mengirim pengingat melalui GOWA.
+                            </p>
+                        </div>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-950/60 ring-1 ring-inset ring-blue-600/20 px-2.5 py-1 text-[11px] font-semibold text-[#1352B8] dark:text-blue-300">
+                            Otomatis {{ form.inlislite_send_time || '07:30' }} WIB &middot; Jeda 10 detik/nomor
+                        </span>
                     </div>
 
                     <div class="p-6 space-y-4">
-                        <div class="flex flex-wrap items-end gap-3">
-                            <div>
-                                <InputLabel for="preview_due_date" value="Tanggal Jatuh Tempo Target" />
-                                <TextInput
-                                    id="preview_due_date"
-                                    v-model="previewDate"
-                                    :uppercase="false"
-                                    type="date"
-                                    class="mt-1 block"
-                                />
+                        <div class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-800/30 p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                            <div class="flex flex-wrap items-end gap-3">
+                                <div>
+                                    <InputLabel for="preview_due_date" value="Tanggal Jatuh Tempo Target" />
+                                    <TextInput
+                                        id="preview_due_date"
+                                        v-model="previewDate"
+                                        :uppercase="false"
+                                        type="date"
+                                        class="mt-1 block text-xs"
+                                    />
+                                </div>
+                                <SecondaryButton type="button" class="!py-2 !text-xs" :disabled="loadingPreview || !inlislite.is_configured" @click="loadPreview">
+                                    {{ loadingPreview ? 'Memuat...' : 'Muat Daftar dari INLISLite' }}
+                                </SecondaryButton>
                             </div>
-                            <SecondaryButton type="button" :disabled="loadingPreview || !inlislite.is_configured" @click="loadPreview">
-                                {{ loadingPreview ? 'Memuat...' : 'Muat Daftar dari INLISLite' }}
-                            </SecondaryButton>
-                            <PrimaryButton type="button" :disabled="sendingReminder || !inlislite.is_configured || !gowaReady" @click="sendNow">
+                            <PrimaryButton type="button" class="!py-2 !text-xs shrink-0" :disabled="sendingReminder || !inlislite.is_configured || !gowaReady" @click="sendNow">
                                 {{ sendingReminder ? 'Mengirim...' : 'Kirim Reminder Sekarang' }}
                             </PrimaryButton>
                         </div>
@@ -934,17 +1087,26 @@ const sendNow = () => {
                             <span>Kirim ulang meski anggota sudah pernah menerima reminder untuk tanggal ini</span>
                         </label>
 
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                            Pengingat pengembalian otomatis dimulai pukul <strong>{{ form.inlislite_send_time || '07:30' }} WIB</strong> dengan jeda <strong>10 detik</strong> tiap nomor anggota untuk menjaga keamanan akun WhatsApp.
-                        </p>
-
                         <div v-if="previewError" class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-3 text-xs text-rose-800 dark:text-rose-200">
                             {{ previewError }}
                         </div>
 
                         <div v-if="previewData" class="space-y-3">
-                            <div class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                                {{ previewData.message }}
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span class="font-semibold text-slate-700 dark:text-slate-300">
+                                    {{ previewData.message }}
+                                </span>
+                                <div v-if="previewData.items.length > 0" class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                                    <span class="rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 px-2.5 py-0.5">
+                                        Siap kirim: {{ previewSummary.ready }}
+                                    </span>
+                                    <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
+                                        Sudah terkirim: {{ previewSummary.alreadySent }}
+                                    </span>
+                                    <span v-if="previewSummary.invalidPhone > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
+                                        HP tidak valid: {{ previewSummary.invalidPhone }}
+                                    </span>
+                                </div>
                             </div>
 
                             <div v-if="previewData.items.length > 0" class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">

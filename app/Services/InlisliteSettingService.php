@@ -15,15 +15,23 @@ class InlisliteSettingService
     public const CACHE_KEY = 'inlislite:settings';
 
     public const DEFAULT_TEMPLATE = <<<'TEXT'
-*[Pengingat Pengembalian Buku — {nama_instansi}]*
+📚 *Pengingat Pengembalian Buku — {nama_instansi}*
 
-Halo *{nama_anggota}* (No. Anggota: {nomor_anggota}),
+{salam_waktu}, *{nama_anggota}*! 👋
+_(No. Anggota: {nomor_anggota})_
 
-Mengingatkan bahwa besok (*{tanggal_jatuh_tempo}*) adalah batas waktu pengembalian *{jumlah_buku} buku* yang Anda pinjam:
+Semoga hari Anda menyenangkan! 😊 Kami ingin mengingatkan dengan ramah bahwa *{sisa_hari}* (*{hari_jatuh_tempo}*) adalah batas waktu pengembalian *{jumlah_buku} buku* yang sedang Anda pinjam:
 
 {daftar_buku}
 
-Mohon mengembalikan atau memperpanjang buku tepat waktu untuk menghindari keterlambatan/denda. Terima kasih.
+Yuk, kembalikan atau perpanjang bukunya tepat waktu agar bisa terus menikmati koleksi favorit tanpa kendala penangguhan peminjaman! ✨📖
+
+Terima kasih sudah gemar membaca bersama kami! 🙌
+Salam Literasi! 🌟
+*Bidang Perpustakaan — {nama_instansi}*
+📍 {alamat_perpustakaan}
+
+_Mohon abaikan pesan ini apabila buku sudah dikembalikan ya. Terima kasih! 🙏_
 TEXT;
 
     public const DEFAULT_DAILY_REPORT_TEMPLATE = <<<'TEXT'
@@ -304,6 +312,8 @@ TEXT;
         $hasSshAuthInEnv = $config['ssh_auth_type'] === 'key'
             ? $envSshPrivateKey !== ''
             : $envSshPassword !== '';
+        $sshReady = $config['ssh_host'] !== '' && $config['ssh_username'] !== '' && $hasSshAuth;
+        $dbReady = $config['db_host'] !== '' && $config['db_database'] !== '' && $config['db_username'] !== '';
         $sshConfigInEnv = $envSshHost !== '' && $envSshUsername !== '' && $hasSshAuthInEnv;
         $dbConfigInEnv = trim($this->envFile->get('INLISLITE_DB_HOST', (string) config('services.inlislite.db_host', ''))) !== ''
             && trim($this->envFile->get('INLISLITE_DB_DATABASE', (string) config('services.inlislite.db_database', ''))) !== ''
@@ -324,6 +334,8 @@ TEXT;
             'has_ssh_username' => $config['ssh_username'] !== '',
             'ssh_auth_type_label' => $config['ssh_auth_type'] === 'key' ? 'Private Key SSH' : 'Password SSH',
             'has_ssh_auth' => $hasSshAuth,
+            'ssh_ready' => $sshReady,
+            'db_ready' => $dbReady,
             'ssh_config_in_env' => $sshConfigInEnv,
             'has_db_host' => $config['db_host'] !== '',
             'has_db_database' => $config['db_database'] !== '',

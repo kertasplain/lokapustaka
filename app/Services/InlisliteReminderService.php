@@ -285,17 +285,45 @@ class InlisliteReminderService
                 : "{$num}. {$title}";
         }
 
-        $formattedDueDate = Carbon::createFromFormat('Y-m-d', $dueDate)->format('d/m/Y');
+        $dueCarbon = Carbon::createFromFormat('Y-m-d', $dueDate, 'Asia/Jakarta')->startOfDay();
+        $todayCarbon = now('Asia/Jakarta')->startOfDay();
+        $diffDays = (int) $todayCarbon->diffInDays($dueCarbon, false);
+
+        $sisaHari = match (true) {
+            $diffDays === 0 => 'hari ini',
+            $diffDays === 1 => 'besok',
+            $diffDays === 2 => 'lusa',
+            $diffDays > 2 => "{$diffDays} hari lagi",
+            default => abs($diffDays).' hari yang lalu',
+        };
+
+        $hour = (int) now('Asia/Jakarta')->format('G');
+        $salamWaktu = match (true) {
+            $hour >= 4 && $hour <= 10 => 'Selamat pagi',
+            $hour >= 11 && $hour <= 14 => 'Selamat siang',
+            $hour >= 15 && $hour <= 17 => 'Selamat sore',
+            default => 'Selamat malam',
+        };
+
+        $formattedDueDate = $dueCarbon->format('d/m/Y');
+        $hariJatuhTempo = $dueCarbon->copy()->locale('id')->translatedFormat('l, j F Y');
         $formattedLoanDate = trim((string) ($group['loan_date_formatted'] ?? '')) ?: '-';
 
         return strtr($config['message_template'], [
             '{nama_instansi}' => (string) ($site['instansi_nama'] ?? 'DISPUSPA KABUPATEN MAGELANG'),
+            '{salam_waktu}' => $salamWaktu,
             '{nama_anggota}' => (string) ($group['member_name'] ?? '-'),
             '{nomor_anggota}' => (string) ($group['member_no'] ?? '-'),
             '{tanggal_pinjam}' => $formattedLoanDate,
             '{tanggal_jatuh_tempo}' => $formattedDueDate,
+            '{hari_jatuh_tempo}' => $hariJatuhTempo,
+            '{sisa_hari}' => $sisaHari,
             '{jumlah_buku}' => (string) count($group['books'] ?? []),
             '{daftar_buku}' => implode("\n", $bookLines),
+            '{alamat_perpustakaan}' => (string) ($site['kontak_alamat'] ?? '-'),
+            '{telepon_perpustakaan}' => (string) ($site['kontak_telepon'] ?? '-'),
+            '{email_perpustakaan}' => (string) ($site['kontak_email'] ?? '-'),
+            '{website}' => rtrim((string) config('app.url', ''), '/'),
         ]);
     }
 

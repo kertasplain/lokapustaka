@@ -58,6 +58,13 @@ const search = ref(props.filters.search ?? '');
 const kategoriFilter = ref(props.filters.kategori ?? '');
 const statusFilter = ref(props.filters.status ?? 'semua');
 
+const hasInitialListFilter = Boolean(
+    props.filters?.search ||
+    props.filters?.kategori ||
+    (props.filters?.status && props.filters.status !== 'semua'),
+);
+const activeTab = ref(hasInitialListFilter ? 'daftar' : 'kalender');
+
 const showEventModal = ref(false);
 const editingEvent = ref(null);
 const deletingEvent = ref(null);
@@ -175,10 +182,16 @@ const kategoriCalendarPillClass = (kategori, published) => {
     }
 };
 
+const currentMonthIso = computed(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+});
+
 const navigateMonth = (delta) => {
     const { year, month } = currentMonthParts.value;
     const target = new Date(year, month - 1 + delta, 1);
     const nextMonth = `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}`;
+    activeTab.value = 'kalender';
     router.get(route('events.index'), {
         month: nextMonth,
         search: search.value || undefined,
@@ -190,7 +203,21 @@ const navigateMonth = (delta) => {
     });
 };
 
+const goToCurrentMonth = () => {
+    activeTab.value = 'kalender';
+    router.get(route('events.index'), {
+        month: currentMonthIso.value,
+        search: search.value || undefined,
+        kategori: kategoriFilter.value || undefined,
+        status: statusFilter.value !== 'semua' ? statusFilter.value : undefined,
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+    });
+};
+
 const applyFilters = () => {
+    activeTab.value = 'daftar';
     router.get(route('events.index'), {
         month: props.month,
         search: search.value || undefined,
@@ -398,24 +425,64 @@ const sendUpcomingDigest = () => {
                 </div>
             </div>
 
+            <!-- Segmented View Tabs -->
+            <div class="inline-flex flex-wrap gap-1.5 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 p-1.5 border border-slate-200/70 dark:border-slate-700/70">
+                <button
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition"
+                    :class="activeTab === 'kalender'
+                        ? 'bg-white dark:bg-slate-900 text-[#082558] dark:text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+                    @click="activeTab = 'kalender'"
+                >
+                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+                    </svg>
+                    <span>Kalender Bulanan</span>
+                </button>
+                <button
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition"
+                    :class="activeTab === 'daftar'
+                        ? 'bg-white dark:bg-slate-900 text-[#082558] dark:text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'"
+                    @click="activeTab = 'daftar'"
+                >
+                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                    </svg>
+                    <span>Daftar Event</span>
+                    <span class="inline-flex items-center justify-center rounded-full bg-slate-200/80 dark:bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:text-slate-200">
+                        {{ events.total ?? 0 }}
+                    </span>
+                </button>
+            </div>
+
             <!-- Interactive Monthly Calendar -->
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-4">
+            <div v-if="activeTab === 'kalender'" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h2 class="text-base font-bold text-[#082558] dark:text-white">{{ currentMonthLabel }}</h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Klik tanggal kosong untuk tambah cepat atau klik event untuk mengedit.</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
-                            class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                            class="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                             @click="navigateMonth(-1)"
                         >
                             &larr; Sebelumnya
                         </button>
                         <button
                             type="button"
-                            class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                            class="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/50 px-3 py-1.5 text-xs font-bold text-[#1352B8] dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition"
+                            @click="goToCurrentMonth"
+                        >
+                            Bulan Ini
+                        </button>
+                        <button
+                            type="button"
+                            class="rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                             @click="navigateMonth(1)"
                         >
                             Berikutnya &rarr;
@@ -483,10 +550,25 @@ const sendUpcomingDigest = () => {
                         </div>
                     </div>
                 </div>
+                <!-- Category Legend -->
+                <div class="px-5 py-3 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-wrap items-center gap-2 text-[11px]">
+                    <span class="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 me-1">Kategori:</span>
+                    <span
+                        v-for="opt in kategoriOptions"
+                        :key="opt"
+                        class="inline-flex items-center rounded-full px-2.5 py-0.5 font-bold ring-1 ring-inset"
+                        :class="kategoriBadgeClass(opt)"
+                    >
+                        {{ opt }}
+                    </span>
+                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold border border-dashed border-slate-400 text-slate-600 dark:border-slate-500 dark:text-slate-300">
+                        DRAFT
+                    </span>
+                </div>
             </div>
 
             <!-- Event List & Filters -->
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div v-else class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
                 <div class="p-4 sm:p-5 border-b border-slate-200/80 dark:border-slate-800 flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between">
                     <h2 class="text-base font-bold text-[#082558] dark:text-white shrink-0">Daftar Semua Event</h2>
                     <form class="flex flex-wrap items-center gap-2" @submit.prevent="applyFilters">
@@ -703,7 +785,7 @@ const sendUpcomingDigest = () => {
                             <select
                                 id="event-kategori"
                                 v-model="form.kategori"
-                                class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                class="mt-1 block w-full rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 shadow-sm focus:border-[#1352B8] focus:ring-[#1352B8]"
                             >
                                 <option v-for="opt in kategoriOptions" :key="opt" :value="opt">{{ opt }}</option>
                             </select>
@@ -744,7 +826,7 @@ const sendUpcomingDigest = () => {
                                 v-model="form.tanggal_mulai"
                                 type="date"
                                 required
-                                class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                class="mt-1 block w-full rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 shadow-sm focus:border-[#1352B8] focus:ring-[#1352B8]"
                             >
                             <InputError :message="form.errors.tanggal_mulai" class="mt-1" />
                         </div>
@@ -754,7 +836,7 @@ const sendUpcomingDigest = () => {
                                 id="event-tanggal-selesai"
                                 v-model="form.tanggal_selesai"
                                 type="date"
-                                class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                class="mt-1 block w-full rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 shadow-sm focus:border-[#1352B8] focus:ring-[#1352B8]"
                             >
                             <InputError :message="form.errors.tanggal_selesai" class="mt-1" />
                         </div>
@@ -767,7 +849,7 @@ const sendUpcomingDigest = () => {
                                 id="event-waktu-mulai"
                                 v-model="form.waktu_mulai"
                                 type="time"
-                                class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                class="mt-1 block w-full rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 shadow-sm focus:border-[#1352B8] focus:ring-[#1352B8]"
                             >
                             <InputError :message="form.errors.waktu_mulai" class="mt-1" />
                         </div>
@@ -777,7 +859,7 @@ const sendUpcomingDigest = () => {
                                 id="event-waktu-selesai"
                                 v-model="form.waktu_selesai"
                                 type="time"
-                                class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                class="mt-1 block w-full rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 shadow-sm focus:border-[#1352B8] focus:ring-[#1352B8]"
                             >
                             <InputError :message="form.errors.waktu_selesai" class="mt-1" />
                         </div>
