@@ -33,6 +33,8 @@ class GowaNotificationLog extends Model
 
     public const TYPE_INVALID_WHATSAPP = 'invalid_whatsapp';
 
+    public const TYPE_SECURITY_ALERT = 'security_alert';
+
     public const TYPE_TEST = 'test';
 
     public const TYPE_GENERAL = 'general';
@@ -77,6 +79,7 @@ class GowaNotificationLog extends Model
             self::TYPE_DAILY_REPORT => 'Laporan Harian',
             self::TYPE_CALENDAR_EVENT => 'Calendar of Event',
             self::TYPE_INVALID_WHATSAPP => 'Info WA Tidak Valid',
+            self::TYPE_SECURITY_ALERT => 'Notif Keamanan',
             self::TYPE_TEST => 'Uji Coba',
             default => 'Umum',
         };
@@ -114,6 +117,7 @@ class GowaNotificationLog extends Model
             ['value' => self::TYPE_DAILY_REPORT, 'label' => 'Laporan Harian'],
             ['value' => self::TYPE_CALENDAR_EVENT, 'label' => 'Calendar of Event'],
             ['value' => self::TYPE_INVALID_WHATSAPP, 'label' => 'Info WA Tidak Valid'],
+            ['value' => self::TYPE_SECURITY_ALERT, 'label' => 'Notif Keamanan'],
             ['value' => self::TYPE_TEST, 'label' => 'Uji Coba'],
             ['value' => self::TYPE_GENERAL, 'label' => 'Umum'],
         ];

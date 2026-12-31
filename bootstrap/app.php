@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureNotSuperadmin;
 use App\Http\Middleware\EnsureSuperadminForApi;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\MonitorForeignIpAccess;
 use App\Http\Middleware\RestrictApiTokensToSuperadmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             HandleInertiaRequests::class,
+            MonitorForeignIpAccess::class,
             RestrictApiTokensToSuperadmin::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);

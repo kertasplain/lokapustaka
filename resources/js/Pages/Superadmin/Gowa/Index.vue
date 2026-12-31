@@ -162,6 +162,8 @@ const notifTypeBadgeClass = (type) => {
             return 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-950/60 dark:text-violet-300';
         case 'invalid_whatsapp':
             return 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300';
+        case 'security_alert':
+            return 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950/60 dark:text-red-300';
         case 'test':
             return 'bg-slate-100 text-slate-700 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-200';
         default:

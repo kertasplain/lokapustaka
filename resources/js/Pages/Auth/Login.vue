@@ -27,6 +27,7 @@ const form = useForm({
     password: '',
     remember: false,
     'h-captcha-response': '',
+    hp_confirm_code: '',
 });
 
 watch(
@@ -107,6 +108,17 @@ const submit = () => {
         </div>
 
         <form class="space-y-4" @submit.prevent="submit">
+            <div class="hidden" aria-hidden="true">
+                <label for="hp_confirm_code">Jangan isi kolom ini</label>
+                <input
+                    id="hp_confirm_code"
+                    v-model="form.hp_confirm_code"
+                    name="hp_confirm_code"
+                    type="text"
+                    tabindex="-1"
+                    autocomplete="off"
+                >
+            </div>
             <div>
                 <InputLabel for="email" value="Email" />
                 <TextInput

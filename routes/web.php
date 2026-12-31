@@ -28,6 +28,7 @@ use App\Http\Controllers\Superadmin\MasterWilayahController as SuperadminMasterW
 use App\Http\Controllers\Superadmin\PerpusnasSyncController as SuperadminPerpusnasSyncController;
 use App\Http\Controllers\Superadmin\PerpustakaanController as SuperadminPerpustakaanController;
 use App\Http\Controllers\Superadmin\RoleController as SuperadminRoleController;
+use App\Http\Controllers\Superadmin\SecurityNotificationSettingController as SuperadminSecurityNotificationSettingController;
 use App\Http\Controllers\Superadmin\SiteSettingController as SuperadminSiteSettingController;
 use App\Http\Controllers\Superadmin\UserController as SuperadminUserController;
 use App\Http\Controllers\WelcomeController;
@@ -161,6 +162,10 @@ Route::middleware([
 
         Route::get('/hcaptcha', [SuperadminHcaptchaSettingController::class, 'edit'])->name('hcaptcha.edit');
         Route::put('/hcaptcha', [SuperadminHcaptchaSettingController::class, 'update'])->name('hcaptcha.update');
+
+        Route::get('/security-notifications', [SuperadminSecurityNotificationSettingController::class, 'edit'])->name('security-notifications.edit');
+        Route::put('/security-notifications', [SuperadminSecurityNotificationSettingController::class, 'update'])->name('security-notifications.update');
+        Route::post('/security-notifications/test', [SuperadminSecurityNotificationSettingController::class, 'test'])->name('security-notifications.test');
 
         Route::get('/jenis-perpustakaan', [SuperadminMasterJenisController::class, 'index'])->name('jenis-perpustakaan.index');
         Route::post('/jenis-perpustakaan', [SuperadminMasterJenisController::class, 'store'])->name('jenis-perpustakaan.store');
