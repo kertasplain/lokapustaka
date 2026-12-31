@@ -16,6 +16,8 @@ use Throwable;
 
 class PublicPortalService
 {
+    public const MAP_POINTS_CACHE_KEY = 'stats:public:map-points';
+
     public function __construct(
         private readonly WilayahCacheService $wilayahCache,
         private readonly MasterJenisCacheService $jenisCache,
@@ -342,45 +344,196 @@ class PublicPortalService
             return $query
                 ->paginate($perPage)
                 ->withQueryString()
-                ->through(fn (Perpustakaan $item): array => [
-                    'id' => $item->id,
-                    'npp' => $item->npp,
-                    'nama' => $item->nama,
-                    'jenis_perpustakaan' => $item->jenisCode(),
-                    'jenis_label' => $item->jenisLabel($jenisLabels),
-                    'status_kelembagaan' => $item->status_kelembagaan,
-                    'nama_pengelola' => $item->nama_pengelola,
-                    'kontak_pengelola' => $item->kontak_pengelola,
-                    'email_pengelola' => $item->email_pengelola,
-                    'kecamatan' => $item->kecamatan,
-                    'desa' => $item->desa,
-                    'alamat' => $item->alamat,
-                    'latitude' => $item->latitude !== null ? (string) $item->latitude : null,
-                    'longitude' => $item->longitude !== null ? (string) $item->longitude : null,
-                    'jumlah_pustakawan' => (int) $item->jumlah_pustakawan,
-                    'jumlah_tenaga_teknis' => (int) $item->jumlah_tenaga_teknis,
-                    'jumlah_judul_buku' => (int) $item->jumlah_judul_buku,
-                    'jumlah_eksemplar_buku' => (int) $item->jumlah_eksemplar_buku,
-                    'jumlah_koleksi_digital' => (int) $item->jumlah_koleksi_digital,
-                    'jumlah_anggota' => (int) $item->jumlah_anggota,
-                    'jumlah_pengunjung_bulanan' => (int) $item->jumlah_pengunjung_bulanan,
-                    'luas_gedung' => $item->luas_gedung !== null ? (string) $item->luas_gedung : null,
-                    'jam_operasional' => $item->jam_operasional,
-                    'status_akreditasi' => $item->status_akreditasi?->value,
-                    'akreditasi_label' => $item->status_akreditasi?->label(),
-                    'badge_tpbis' => (bool) $item->badge_tpbis,
-                    'tahun_tpbis' => $item->tahun_tpbis,
-                    'badge_akreditasi' => (bool) $item->badge_akreditasi,
-                    'tahun_akreditasi' => $item->tahun_akreditasi,
-                    'badge_catatan' => $item->badge_catatan,
-                    'sumber_data' => $item->sumber_data ?? 'manual',
-                    'tahun_berdiri' => $item->tahun_berdiri,
-                    'kode_pos' => $item->kode_pos,
-                    'website' => $item->website,
-                ])
+                ->through(fn (Perpustakaan $item): array => $this->formatPublicLibrary($item, $jenisLabels))
                 ->toArray();
         } catch (Throwable) {
             return $empty;
+        }
+    }
+
+    /**
+     * Mengembalikan daftar perpustakaan dalam satu kecamatan yang dikelompokkan berdasarkan jenis perpustakaan.
+     *
+     * @return array{kecamatan: string, total: int, groups: list<array{value: string, label: string, total: int, items: list<array<string, mixed>>}>}
+     */
+    public function getLibrariesByKecamatan(string $kecamatan): array
+    {
+        $kecamatan = trim($kecamatan);
+
+        $empty = [
+            'kecamatan' => $kecamatan,
+            'total' => 0,
+            'groups' => [],
+        ];
+
+        if ($kecamatan === '') {
+            return $empty;
+        }
+
+        try {
+            if (! Schema::hasTable('perpustakaans')) {
+                return $empty;
+            }
+
+            $jenisOptions = $this->getJenisOptions();
+            $jenisLabels = [];
+            foreach ($jenisOptions as $opt) {
+                $jenisLabels[$opt['value']] = $opt['label'];
+            }
+
+            $items = Perpustakaan::query()
+                ->whereRaw('UPPER(kecamatan) = ?', [mb_strtoupper($kecamatan, 'UTF-8')])
+                ->orderBy('nama')
+                ->get()
+                ->map(fn (Perpustakaan $item): array => $this->formatPublicLibrary($item, $jenisLabels))
+                ->all();
+
+            $buckets = [];
+            foreach ($items as $item) {
+                $code = (string) ($item['jenis_perpustakaan'] ?? '');
+                $buckets[$code][] = $item;
+            }
+
+            $groups = [];
+            foreach ($jenisOptions as $opt) {
+                $code = (string) $opt['value'];
+                if (! empty($buckets[$code])) {
+                    $groups[] = [
+                        'value' => $code,
+                        'label' => (string) $opt['label'],
+                        'total' => count($buckets[$code]),
+                        'items' => array_values($buckets[$code]),
+                    ];
+                    unset($buckets[$code]);
+                }
+            }
+
+            foreach ($buckets as $code => $bucketItems) {
+                $groups[] = [
+                    'value' => (string) $code,
+                    'label' => (string) ($bucketItems[0]['jenis_label'] ?? ($code !== '' ? $code : 'Lainnya')),
+                    'total' => count($bucketItems),
+                    'items' => array_values($bucketItems),
+                ];
+            }
+
+            return [
+                'kecamatan' => $kecamatan,
+                'total' => count($items),
+                'groups' => $groups,
+            ];
+        } catch (Throwable) {
+            return $empty;
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $jenisLabels
+     * @return array<string, mixed>
+     */
+    private function formatPublicLibrary(Perpustakaan $item, array $jenisLabels): array
+    {
+        return [
+            'id' => $item->id,
+            'npp' => $item->npp,
+            'nama' => $item->nama,
+            'jenis_perpustakaan' => $item->jenisCode(),
+            'jenis_label' => $item->jenisLabel($jenisLabels),
+            'status' => (string) ($item->status?->value ?? ''),
+            'status_label' => (string) ($item->status?->label() ?? ''),
+            'status_kelembagaan' => $item->status_kelembagaan,
+            'nama_pengelola' => $item->nama_pengelola,
+            'kontak_pengelola' => $item->kontak_pengelola,
+            'email_pengelola' => $item->email_pengelola,
+            'kecamatan' => $item->kecamatan,
+            'desa' => $item->desa,
+            'alamat' => $item->alamat,
+            'latitude' => $item->latitude !== null ? (string) $item->latitude : null,
+            'longitude' => $item->longitude !== null ? (string) $item->longitude : null,
+            'jumlah_pustakawan' => (int) $item->jumlah_pustakawan,
+            'jumlah_tenaga_teknis' => (int) $item->jumlah_tenaga_teknis,
+            'jumlah_judul_buku' => (int) $item->jumlah_judul_buku,
+            'jumlah_eksemplar_buku' => (int) $item->jumlah_eksemplar_buku,
+            'jumlah_koleksi_digital' => (int) $item->jumlah_koleksi_digital,
+            'jumlah_anggota' => (int) $item->jumlah_anggota,
+            'jumlah_pengunjung_bulanan' => (int) $item->jumlah_pengunjung_bulanan,
+            'luas_gedung' => $item->luas_gedung !== null ? (string) $item->luas_gedung : null,
+            'jam_operasional' => $item->jam_operasional,
+            'status_akreditasi' => $item->status_akreditasi?->value,
+            'akreditasi_label' => $item->status_akreditasi?->label(),
+            'badge_tpbis' => (bool) $item->badge_tpbis,
+            'tahun_tpbis' => $item->tahun_tpbis,
+            'badge_akreditasi' => (bool) $item->badge_akreditasi,
+            'tahun_akreditasi' => $item->tahun_akreditasi,
+            'badge_catatan' => $item->badge_catatan,
+            'sumber_data' => $item->sumber_data ?? 'manual',
+            'tahun_berdiri' => $item->tahun_berdiri,
+            'kode_pos' => $item->kode_pos,
+            'website' => $item->website,
+        ];
+    }
+
+    /**
+     * Mengembalikan daftar titik koordinat perpustakaan valid di wilayah Kabupaten Magelang sebagai plain scalar array.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function getMapLibraryPoints(): array
+    {
+        try {
+            if (! Schema::hasTable('perpustakaans')) {
+                return [];
+            }
+
+            /** @var list<array<string, mixed>> $points */
+            $points = Cache::remember(self::MAP_POINTS_CACHE_KEY, now()->addMinutes(10), function (): array {
+                $jenisLabels = $this->jenisCache->getLabelMap();
+
+                return Perpustakaan::query()
+                    ->whereNotNull('latitude')
+                    ->whereNotNull('longitude')
+                    ->whereBetween('latitude', [-7.80, -7.20])
+                    ->whereBetween('longitude', [109.95, 110.55])
+                    ->orderBy('nama')
+                    ->get([
+                        'id',
+                        'npp',
+                        'nama',
+                        'jenis_perpustakaan',
+                        'kecamatan',
+                        'desa',
+                        'alamat',
+                        'latitude',
+                        'longitude',
+                        'status',
+                        'badge_tpbis',
+                        'badge_akreditasi',
+                        'status_akreditasi',
+                    ])
+                    ->map(fn (Perpustakaan $item): array => [
+                        'id' => (int) $item->id,
+                        'npp' => (string) ($item->npp ?? ''),
+                        'nama' => (string) $item->nama,
+                        'jenis' => (string) $item->jenisCode(),
+                        'jenis_label' => (string) $item->jenisLabel($jenisLabels),
+                        'kecamatan' => (string) ($item->kecamatan ?? ''),
+                        'desa' => (string) ($item->desa ?? ''),
+                        'alamat' => (string) ($item->alamat ?? ''),
+                        'lat' => (float) $item->latitude,
+                        'lng' => (float) $item->longitude,
+                        'status' => (string) ($item->status?->value ?? ''),
+                        'status_label' => (string) ($item->status?->label() ?? ''),
+                        'badge_tpbis' => (bool) $item->badge_tpbis,
+                        'badge_akreditasi' => (bool) $item->badge_akreditasi,
+                        'akreditasi' => (string) ($item->status_akreditasi?->value ?? ''),
+                    ])
+                    ->values()
+                    ->all();
+            });
+
+            return $points;
+        } catch (Throwable) {
+            return [];
         }
     }
 }

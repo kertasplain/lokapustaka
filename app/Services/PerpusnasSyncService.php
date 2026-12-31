@@ -503,6 +503,7 @@ class PerpusnasSyncService
             Cache::forget('stats:global');
             Cache::forget('stats:bidang');
             Cache::forget('stats:public');
+            Cache::forget(PublicPortalService::MAP_POINTS_CACHE_KEY);
         }
 
         $totalDilewati = $totalDilewatiValidasi + $duplicatesMerged;

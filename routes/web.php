@@ -32,7 +32,10 @@ use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', WelcomeController::class)->name('welcome');
-Route::get('/statistik', StatistikController::class)->name('statistik.index');
+Route::get('/statistik', [StatistikController::class, 'index'])->name('statistik.index');
+Route::get('/statistik/kecamatan-perpustakaan', [StatistikController::class, 'kecamatanLibraries'])
+    ->middleware('throttle:60,1')
+    ->name('statistik.kecamatan-perpustakaan');
 Route::get('/data-npp', DataNppController::class)->name('data-npp.index');
 Route::get('/kalender-event', [CalendarEventController::class, 'publicIndex'])->name('kalender-event.index');
 Route::get('/register/perpustakaan-search', PublicPerpustakaanSearchController::class)

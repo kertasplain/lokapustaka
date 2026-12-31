@@ -33,7 +33,7 @@ const normalizeWebsiteUrl = (url) => {
 <template>
     <div
         v-if="library"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
+        class="fixed inset-0 z-[1100] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
         role="dialog"
         aria-modal="true"
         @click.self="emit('close')"
@@ -41,7 +41,7 @@ const normalizeWebsiteUrl = (url) => {
         <div class="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
             <div class="bg-gradient-to-r from-[#082558] to-[#1352B8] px-6 py-5 text-white flex items-start justify-between gap-4">
                 <div class="min-w-0">
-                    <div class="font-mono text-xs text-blue-200">NPP: {{ library.npp }}</div>
+                    <div class="font-mono text-xs text-blue-200">NPP: {{ library.npp || '-' }}</div>
                     <h3 class="mt-1 text-lg font-bold leading-snug break-words">{{ library.nama }}</h3>
                     <div class="mt-2">
                         <LibraryBadges
@@ -49,8 +49,8 @@ const normalizeWebsiteUrl = (url) => {
                             :tahun-tpbis="library.tahun_tpbis"
                             :akreditasi="library.badge_akreditasi"
                             :tahun-akreditasi="library.tahun_akreditasi"
-                            status="verified"
-                            status-label="Terverifikasi"
+                            :status="library.status || 'verified'"
+                            :status-label="library.status_label || 'Terverifikasi'"
                             size="xs"
                         />
                     </div>
@@ -111,7 +111,7 @@ const normalizeWebsiteUrl = (url) => {
                         </div>
                         <div class="flex justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
                             <dt class="text-slate-500 dark:text-slate-400">Peringkat Akreditasi</dt>
-                            <dd class="font-medium text-slate-900 dark:text-white text-right">{{ library.akreditasi_label }}</dd>
+                            <dd class="font-medium text-slate-900 dark:text-white text-right">{{ library.akreditasi_label || '-' }}</dd>
                         </div>
                         <div class="flex justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
                             <dt class="text-slate-500 dark:text-slate-400">Tahun Berdiri</dt>

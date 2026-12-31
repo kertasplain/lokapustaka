@@ -122,3 +122,110 @@ test('welcome page renders cleanly alongside standalone statistik and data npp r
             ->where('publicStats.terverifikasi', 4)
         );
 });
+
+test('statistik page exposes valid magelang library coordinates and filters out null or outlier rows', function () {
+    Cache::forget('stats:public');
+    Cache::forget(PublicPortalService::MAP_POINTS_CACHE_KEY);
+    $this->seed(DatabaseSeeder::class);
+
+    Perpustakaan::query()->update(['latitude' => null, 'longitude' => null]);
+
+    $valid = Perpustakaan::factory()->create([
+        'nama' => 'PERPUS VALID MUNGKID',
+        'kecamatan' => 'MUNGKID',
+        'latitude' => -7.5836000,
+        'longitude' => 110.2367000,
+        'status' => 'verified',
+    ]);
+
+    Perpustakaan::factory()->create([
+        'nama' => 'PERPUS OUTLIER JAKARTA',
+        'kecamatan' => 'MUNGKID',
+        'latitude' => -6.2000000,
+        'longitude' => 106.8200000,
+        'status' => 'verified',
+    ]);
+
+    $this->get(route('statistik.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Statistik')
+            ->has('libraryPoints', 1)
+            ->where('libraryPoints.0.id', $valid->id)
+            ->where('libraryPoints.0.nama', 'PERPUS VALID MUNGKID')
+            ->where('libraryPoints.0.lat', -7.5836)
+            ->where('libraryPoints.0.lng', 110.2367)
+        );
+
+    $originalDefault = config('cache.default');
+    $originalSerializable = config('cache.serializable_classes');
+
+    try {
+        config()->set('cache.default', 'file');
+        config()->set('cache.serializable_classes', false);
+        Cache::purge('file');
+        Cache::store('file')->clear();
+
+        $service = app(PublicPortalService::class);
+        $first = $service->getMapLibraryPoints();
+        $second = $service->getMapLibraryPoints();
+
+        expect($first)->toHaveCount(1);
+        expect($second)->toBe($first);
+    } finally {
+        Cache::store('file')->clear();
+        config()->set('cache.default', $originalDefault);
+        config()->set('cache.serializable_classes', $originalSerializable);
+        Cache::purge('file');
+    }
+});
+
+test('kecamatan perpustakaan endpoint returns libraries grouped by jenis with full detail fields', function () {
+    $this->seed(DatabaseSeeder::class);
+
+    $this->getJson(route('statistik.kecamatan-perpustakaan'))
+        ->assertOk()
+        ->assertJson([
+            'kecamatan' => '',
+            'total' => 0,
+            'groups' => [],
+        ]);
+
+    $response = $this->getJson(route('statistik.kecamatan-perpustakaan', ['kecamatan' => 'mertoyudan']))
+        ->assertOk()
+        ->assertJsonStructure([
+            'kecamatan',
+            'total',
+            'groups' => [
+                '*' => [
+                    'value',
+                    'label',
+                    'total',
+                    'items' => [
+                        '*' => [
+                            'id',
+                            'npp',
+                            'nama',
+                            'jenis_perpustakaan',
+                            'jenis_label',
+                            'status',
+                            'status_label',
+                            'jumlah_judul_buku',
+                            'alamat',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+    $data = $response->json();
+    $expectedCount = Perpustakaan::query()
+        ->whereRaw('UPPER(kecamatan) = ?', ['MERTOYUDAN'])
+        ->count();
+
+    expect($expectedCount)->toBeGreaterThan(0);
+    expect($data['total'])->toBe($expectedCount);
+
+    $sumGroups = array_sum(array_column($data['groups'], 'total'));
+    expect($sumGroups)->toBe($expectedCount);
+});
