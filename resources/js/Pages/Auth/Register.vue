@@ -15,6 +15,7 @@ const registerMode = ref('manual'); // 'manual' | 'google'
 const form = useForm({
     name: '',
     email: '',
+    whatsapp_number: '',
     hubungkan_perpustakaan: false,
     perpustakaan_id: null,
     catatan_pemohon: '',
@@ -169,7 +170,7 @@ const continueWithGoogle = () => {
                 @click="registerMode = 'manual'"
             >
                 <div class="text-xs font-bold leading-tight">Daftar Manual</div>
-                <div class="text-[10px] opacity-80 mt-0.5">Nama &amp; Email</div>
+                <div class="text-[10px] opacity-80 mt-0.5">Nama, Email &amp; WhatsApp</div>
             </button>
             <button
                 type="button"
@@ -217,8 +218,26 @@ const continueWithGoogle = () => {
                 <InputError class="mt-1" :message="form.errors.email" />
             </div>
 
+            <div>
+                <InputLabel for="whatsapp_number" value="Nomor WhatsApp Aktif *" />
+                <TextInput
+                    id="whatsapp_number"
+                    v-model="form.whatsapp_number"
+                    type="tel"
+                    :uppercase="false"
+                    class="mt-1 block w-full"
+                    placeholder="Contoh: 081234567890"
+                    required
+                    autocomplete="tel"
+                />
+                <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Tautan aktivasi akun Mitra akan dikirim langsung ke nomor WhatsApp ini.
+                </p>
+                <InputError class="mt-1" :message="form.errors.whatsapp_number" />
+            </div>
+
             <div class="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
-                Kata sandi default akun Mitra Perpustakaan baru adalah <code class="font-bold px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60">dispuspajaya</code>. Anda dapat mengubah kata sandi kapan saja setelah masuk melalui menu <strong>Profil &amp; Keamanan</strong>.
+                Setelah mendaftar, silakan klik <strong>tautan aktivasi yang dikirim melalui WhatsApp</strong> untuk mengaktifkan akun Anda. Kata sandi default akun Mitra Perpustakaan baru adalah <code class="font-bold px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60">dispuspajaya</code> dan dapat diubah kapan saja melalui menu <strong>Profil &amp; Keamanan</strong>.
             </div>
 
             <!-- Hubungkan dengan Perpustakaan yang Sudah Ada -->

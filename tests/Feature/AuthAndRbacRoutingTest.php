@@ -74,13 +74,19 @@ test('manual mitra registration sets default password dispuspajaya without requi
     $this->post('/register', [
         'name' => 'Mitra Baru Manual',
         'email' => 'mitra.manual@example.com',
+        'whatsapp_number' => '081234567890',
         'terms' => true,
-    ])->assertRedirect('/dashboard');
+    ])->assertRedirect(route('verification.notice'));
 
     $user = User::where('email', 'mitra.manual@example.com')->firstOrFail();
     expect($user->name)->toBe('MITRA BARU MANUAL');
+    expect($user->whatsapp_number)->toBe('6281234567890');
+    expect($user->email_verified_at)->toBeNull();
     expect($user->role)->toBe(UserRole::Mitra);
     expect(Hash::check(User::DEFAULT_MITRA_PASSWORD, (string) $user->password))->toBeTrue();
+
+    // Setelah aktivasi, login normal mengarah ke dashboard
+    $user->markEmailAsVerified();
 
     $this->post('/logout');
     $this->post('/login', [

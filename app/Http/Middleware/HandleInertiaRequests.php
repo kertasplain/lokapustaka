@@ -24,7 +24,7 @@ class HandleInertiaRequests extends Middleware
     {
         $response = parent::handle($request, $next);
 
-        if ($request->routeIs('login', 'register', 'password.*', 'two-factor.*')) {
+        if ($request->routeIs('login', 'register', 'password.*', 'two-factor.*', 'verification.*', 'mitra.activation.*')) {
             $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
             $response->headers->set('Pragma', 'no-cache');
         }

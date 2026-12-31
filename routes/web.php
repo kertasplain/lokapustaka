@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Http\Controllers\Auth\MitraActivationController;
 use App\Http\Controllers\BidangPerpustakaan\DashboardController as BidangDashboardController;
 use App\Http\Controllers\BidangPerpustakaan\KlaimPerpustakaanController as BidangKlaimController;
 use App\Http\Controllers\BidangPerpustakaan\VerifikasiController as BidangVerifikasiController;
@@ -45,6 +46,18 @@ Route::get('/register/perpustakaan-search', PublicPerpustakaanSearchController::
 Route::middleware('guest')->prefix('auth/google')->name('auth.google.')->group(function () {
     Route::get('/redirect', [GoogleAuthController::class, 'redirect'])->name('redirect');
     Route::get('/callback', [GoogleAuthController::class, 'callback'])->name('callback');
+});
+
+Route::prefix('aktivasi-akun')->name('mitra.activation.')->group(function () {
+    Route::get('/{id}/{hash}', [MitraActivationController::class, 'show'])
+        ->middleware('throttle:10,1')
+        ->name('show');
+    Route::post('/{id}/{hash}', [MitraActivationController::class, 'verify'])
+        ->middleware('throttle:10,1')
+        ->name('verify');
+    Route::post('/kirim-ulang', [MitraActivationController::class, 'resend'])
+        ->middleware(['auth', 'throttle:6,1'])
+        ->name('resend');
 });
 
 Route::middleware([

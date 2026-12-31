@@ -35,23 +35,26 @@ test('registration accepts any valid email and supports searching and requesting
     $this->post('/register', [
         'name' => 'Pengelola Baru',
         'email' => 'Pengelola.Sekolah@sman1muntilan.sch.id',
+        'whatsapp_number' => '081234567890',
         'password' => 'password123',
         'password_confirmation' => 'password123',
         'hubungkan_perpustakaan' => true,
         'perpustakaan_id' => $perpus->id,
         'catatan_pemohon' => 'kepala perpustakaan sekolah',
         'terms' => true,
-    ])->assertRedirect('/dashboard');
+    ])->assertRedirect(route('verification.notice'));
 
     $newUser = User::where('email', 'pengelola.sekolah@sman1muntilan.sch.id')->firstOrFail();
     expect($newUser->name)->toBe('PENGELOLA BARU');
+    expect($newUser->whatsapp_number)->toBe('6281234567890');
 
     $claim = PerpustakaanClaimRequest::where('user_id', $newUser->id)->firstOrFail();
     expect($claim->perpustakaan_id)->toBe($perpus->id);
     expect($claim->status)->toBe(PerpustakaanClaimRequest::STATUS_PENDING);
     expect($claim->catatan_pemohon)->toBe('KEPALA PERPUSTAKAAN SEKOLAH');
 
-    // Before approval, new user CANNOT edit the library
+    // Mark account activated, then before approval new user CANNOT edit the library
+    $newUser->markEmailAsVerified();
     $this->actingAs($newUser)->get(route('mitra.perpustakaan.edit', $perpus))->assertForbidden();
 });
 
@@ -221,14 +224,16 @@ test('mitra linking existing library hides add library menu and blocks create en
     $this->post('/register', [
         'name' => 'Mitra Klaim',
         'email' => 'mitra.klaim.menu@example.com',
+        'whatsapp_number' => '081234567891',
         'password' => 'password123',
         'password_confirmation' => 'password123',
         'hubungkan_perpustakaan' => true,
         'perpustakaan_id' => $perpus->id,
         'terms' => true,
-    ])->assertRedirect('/dashboard');
+    ])->assertRedirect(route('verification.notice'));
 
     $mitraKlaim = User::where('email', 'mitra.klaim.menu@example.com')->firstOrFail();
+    $mitraKlaim->markEmailAsVerified();
     $claim = PerpustakaanClaimRequest::where('user_id', $mitraKlaim->id)->firstOrFail();
 
     $this->actingAs($mitraKlaim, 'sanctum')

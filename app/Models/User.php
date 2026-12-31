@@ -2,9 +2,10 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\UserRole;
+use App\Services\GowaNotificationService;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,7 +16,7 @@ use Laravel\Jetstream\HasProfilePhoto;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens;
 
@@ -39,6 +40,7 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'whatsapp_number',
         'password',
         'google_id',
         'kabupaten_id',
@@ -163,5 +165,18 @@ class User extends Authenticatable
 
         return UserRole::tryFrom($name)?->label()
             ?? str($name)->replace(['_', '-'], ' ')->title()->toString();
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $result = app(GowaNotificationService::class)->sendMitraActivationLink($this);
+
+        if (request()->hasSession()) {
+            if ($result['ok']) {
+                session()->flash('status', 'activation-link-sent');
+            } else {
+                session()->flash('activation_error', $result['error'] ?? 'Gagal mengirim tautan aktivasi via WhatsApp.');
+            }
+        }
     }
 }

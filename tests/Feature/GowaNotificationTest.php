@@ -136,15 +136,17 @@ test('manual registration linking library notifies all admin bidang recipients i
     $this->post('/register', [
         'name' => 'Budi Pustakawan',
         'email' => 'budi@sman1mungkid.sch.id',
+        'whatsapp_number' => '085612345678',
         'password' => 'password123',
         'password_confirmation' => 'password123',
         'hubungkan_perpustakaan' => true,
         'perpustakaan_id' => $perpus->id,
         'catatan_pemohon' => 'kepala perpustakaan',
         'terms' => true,
-    ])->assertRedirect('/dashboard');
+    ])->assertRedirect(route('verification.notice'));
 
-    Http::assertSentCount(2);
+    // 2 pesan ke Admin Bidang/grup + 1 pesan aktivasi ke pendaftar
+    Http::assertSentCount(3);
     Sleep::assertSequence([
         Sleep::for(5)->seconds(),
     ]);
@@ -157,6 +159,10 @@ test('manual registration linking library notifies all admin bidang recipients i
 
     Http::assertSent(fn (Request $request) => $request['phone'] === '120363021234567890@g.us'
         && str_contains($request['message'], 'PERPUSTAKAAN SMAN 1 MUNGKID'));
+
+    Http::assertSent(fn (Request $request) => $request['phone'] === '6285612345678'
+        && str_contains($request['message'], 'BUDI PUSTAKAWAN')
+        && str_contains($request['message'], '/aktivasi-akun/'));
 });
 
 test('google registration linking library triggers gowa notification', function () {
@@ -240,12 +246,13 @@ test('registration and claim still succeed when gowa returns error or is disable
     $this->post('/register', [
         'name' => 'Pengelola Failsafe',
         'email' => 'failsafe@example.com',
+        'whatsapp_number' => '081900001111',
         'password' => 'password123',
         'password_confirmation' => 'password123',
         'hubungkan_perpustakaan' => true,
         'perpustakaan_id' => $perpus->id,
         'terms' => true,
-    ])->assertRedirect('/dashboard');
+    ])->assertRedirect(route('verification.notice'));
 
     $user = User::where('email', 'failsafe@example.com')->firstOrFail();
     expect(PerpustakaanClaimRequest::where('user_id', $user->id)->exists())->toBeTrue();
@@ -267,7 +274,8 @@ test('registration and claim still succeed when gowa returns error or is disable
         ])
         ->assertRedirect(route('mitra.dashboard'));
 
-    Http::assertSentCount(1);
+    // 1 notif klaim Admin Bidang + 1 notif aktivasi pendaftar
+    Http::assertSentCount(2);
 });
 
 test('superadmin can check gowa connected whatsapp account status and legacy format and changing url resets status', function () {

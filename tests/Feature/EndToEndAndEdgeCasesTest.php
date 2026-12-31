@@ -230,17 +230,25 @@ test('public registration healthcheck and sanctum api user endpoint work properl
     $this->post('/register', [
         'name' => 'Mitra Register',
         'email' => 'register.mitra@gmail.com',
+        'whatsapp_number' => '081234567890',
         'password' => 'password123',
         'password_confirmation' => 'password123',
         'terms' => true,
-    ])->assertRedirect('/dashboard');
+    ])->assertRedirect(route('verification.notice'));
 
     $registered = User::where('email', 'register.mitra@gmail.com')->firstOrFail();
     expect($registered->role)->toBe(UserRole::Mitra);
     expect($registered->hasRole(UserRole::Mitra->value))->toBeTrue();
+    expect($registered->whatsapp_number)->toBe('6281234567890');
+    expect($registered->email_verified_at)->toBeNull();
     expect(Hash::check(User::DEFAULT_MITRA_PASSWORD, (string) $registered->password))->toBeTrue();
 
-    $this->get(route('mitra.dashboard'))->assertOk();
+    // Sebelum aktivasi, akses dashboard dialihkan ke halaman aktivasi WhatsApp
+    $this->get(route('mitra.dashboard'))->assertRedirect(route('verification.notice'));
+
+    // Setelah aktivasi, dashboard dapat diakses
+    $registered->markEmailAsVerified();
+    $this->actingAs($registered->fresh())->get(route('mitra.dashboard'))->assertOk();
 
     Sanctum::actingAs($registered);
     $this->getJson('/api/user')->assertForbidden();

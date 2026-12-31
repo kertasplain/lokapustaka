@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\PerpustakaanClaimRequest;
+use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Sleep;
 use Throwable;
 
@@ -41,6 +43,109 @@ class GowaNotificationService
         }
 
         return $digits;
+    }
+
+    public function normalizePhoneNumber(string $raw): ?string
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '' || str_contains($trimmed, '@')) {
+            return null;
+        }
+
+        $digits = preg_replace('/\D+/', '', $trimmed) ?? '';
+        if ($digits === '') {
+            return null;
+        }
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62'.$digits;
+        }
+
+        if (strlen($digits) < 9 || strlen($digits) > 15) {
+            return null;
+        }
+
+        return $digits;
+    }
+
+    public function buildMitraActivationUrl(User $user): string
+    {
+        return URL::temporarySignedRoute(
+            'mitra.activation.show',
+            now()->addHours(24),
+            [
+                'id' => $user->getKey(),
+                'hash' => sha1($user->getEmailForVerification()),
+            ],
+        );
+    }
+
+    public function formatMitraActivationMessage(User $user, string $activationUrl): string
+    {
+        $siteSettings = app(SiteSettingCacheService::class)->all();
+        $siteName = trim((string) ($siteSettings['site_name'] ?? 'SITEMO NPP'));
+        $instansi = trim((string) ($siteSettings['instansi_nama'] ?? 'Dinas Perpustakaan dan Kearsipan Kabupaten Magelang'));
+        $defaultPassword = User::DEFAULT_MITRA_PASSWORD;
+
+        return <<<TEXT
+Halo *{$user->name}*,
+
+Terima kasih telah mendaftar akun Mitra Perpustakaan pada *{$siteName}* ({$instansi}).
+
+Silakan klik tautan berikut untuk mengaktifkan akun Anda (berlaku selama 24 jam):
+{$activationUrl}
+
+Informasi login Anda:
+• Email: {$user->email}
+• Kata sandi default: {$defaultPassword}
+
+Demi keamanan, segera ubah kata sandi Anda setelah berhasil masuk melalui menu *Profil & Keamanan*.
+
+_Abaikan pesan ini jika Anda tidak merasa melakukan pendaftaran._
+TEXT;
+    }
+
+    /**
+     * @return array{ok: bool, skipped: bool, status: int|null, error: string|null, url: string|null}
+     */
+    public function sendMitraActivationLink(User $user): array
+    {
+        $config = $this->settings->config();
+
+        if (! $config['enabled'] || $config['base_url'] === '') {
+            return [
+                'ok' => false,
+                'skipped' => true,
+                'status' => null,
+                'error' => 'Layanan WhatsApp GOWA belum diaktifkan. Hubungi administrator untuk mengaktifkan akun.',
+                'url' => null,
+            ];
+        }
+
+        $phone = $this->normalizePhoneNumber((string) ($user->whatsapp_number ?? ''));
+        if ($phone === null) {
+            return [
+                'ok' => false,
+                'skipped' => false,
+                'status' => null,
+                'error' => 'Nomor WhatsApp tidak valid.',
+                'url' => null,
+            ];
+        }
+
+        $url = $this->buildMitraActivationUrl($user);
+        $message = $this->formatMitraActivationMessage($user, $url);
+        $result = $this->sendMessage($phone, $message);
+
+        return [
+            'ok' => $result['ok'],
+            'skipped' => false,
+            'status' => $result['status'],
+            'error' => $result['error'],
+            'url' => $url,
+        ];
     }
 
     /**
