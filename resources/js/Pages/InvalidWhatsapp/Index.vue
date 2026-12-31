@@ -9,6 +9,7 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import TextareaInput from '@/Components/TextareaInput.vue';
+import { formatPaginationLabel } from '@/utils/pagination';
 
 const props = defineProps({
     members: {
@@ -713,13 +714,15 @@ const tabClass = (tab) =>
                                     :class="link.active
                                         ? 'bg-[#082558] text-white dark:bg-blue-600'
                                         : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'"
-                                    v-html="link.label"
-                                />
+                                >
+                                    {{ formatPaginationLabel(link.label) }}
+                                </Link>
                                 <span
                                     v-else
                                     class="rounded-lg px-2.5 py-1.5 text-slate-400 dark:text-slate-600"
-                                    v-html="link.label"
-                                />
+                                >
+                                    {{ formatPaginationLabel(link.label) }}
+                                </span>
                             </template>
                         </div>
                     </div>

@@ -13,11 +13,11 @@ use App\Models\VerifikasiLog;
 use App\Services\MasterJenisCacheService;
 use App\Services\VerifikasiPerpustakaanService;
 use App\Services\WilayahCacheService;
+use App\Support\PrivateDocumentResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -288,11 +288,7 @@ class VerifikasiController extends Controller
     {
         Gate::authorize('view', $perpustakaan);
 
-        if (! $perpustakaan->dokumen_sk_path || ! Storage::disk('local')->exists($perpustakaan->dokumen_sk_path)) {
-            abort(404, 'Dokumen SK tidak ditemukan.');
-        }
-
-        return Storage::disk('local')->response($perpustakaan->dokumen_sk_path);
+        return PrivateDocumentResponse::serve($perpustakaan->dokumen_sk_path);
     }
 
     /**

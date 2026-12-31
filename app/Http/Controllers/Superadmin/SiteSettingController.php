@@ -35,27 +35,19 @@ class SiteSettingController extends Controller
 
         $oldLogoPath = (string) ($current['site_logo_path'] ?? '');
         if ($request->boolean('remove_logo')) {
-            if ($oldLogoPath !== '' && Storage::disk('public')->exists($oldLogoPath)) {
-                Storage::disk('public')->delete($oldLogoPath);
-            }
+            $this->deleteBrandingFileIfSafe($oldLogoPath);
             $payload['site_logo_path'] = '';
         } elseif ($request->hasFile('logo')) {
-            if ($oldLogoPath !== '' && Storage::disk('public')->exists($oldLogoPath)) {
-                Storage::disk('public')->delete($oldLogoPath);
-            }
+            $this->deleteBrandingFileIfSafe($oldLogoPath);
             $payload['site_logo_path'] = $request->file('logo')->store('branding', 'public');
         }
 
         $oldFaviconPath = (string) ($current['site_favicon_path'] ?? '');
         if ($request->boolean('remove_favicon') || $request->boolean('favicon_follow_logo')) {
-            if ($oldFaviconPath !== '' && Storage::disk('public')->exists($oldFaviconPath)) {
-                Storage::disk('public')->delete($oldFaviconPath);
-            }
+            $this->deleteBrandingFileIfSafe($oldFaviconPath);
             $payload['site_favicon_path'] = '';
         } elseif ($request->hasFile('favicon')) {
-            if ($oldFaviconPath !== '' && Storage::disk('public')->exists($oldFaviconPath)) {
-                Storage::disk('public')->delete($oldFaviconPath);
-            }
+            $this->deleteBrandingFileIfSafe($oldFaviconPath);
             $payload['site_favicon_path'] = $request->file('favicon')->store('branding', 'public');
         }
 
@@ -63,5 +55,21 @@ class SiteSettingController extends Controller
 
         return redirect()->route('superadmin.settings.edit')
             ->with('success', 'Pengaturan website berhasil diperbarui.');
+    }
+
+    private function deleteBrandingFileIfSafe(string $path): void
+    {
+        $normalized = ltrim(str_replace('\\', '/', trim($path)), '/');
+        if (
+            $normalized === ''
+            || str_contains($normalized, '..')
+            || ! str_starts_with($normalized, 'branding/')
+        ) {
+            return;
+        }
+
+        if (Storage::disk('public')->exists($normalized)) {
+            Storage::disk('public')->delete($normalized);
+        }
     }
 }

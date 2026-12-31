@@ -24,7 +24,7 @@ class InlisliteSshClient
     public function execute(array $sshConfig, string $command, int $timeout = 15): array
     {
         $host = trim((string) ($sshConfig['ssh_host'] ?? ''));
-        $port = (int) ($sshConfig['ssh_port'] ?? 22);
+        $port = max(1, min(65535, (int) ($sshConfig['ssh_port'] ?? 22)));
         $username = trim((string) ($sshConfig['ssh_username'] ?? ''));
         $authType = ($sshConfig['ssh_auth_type'] ?? 'password') === 'key' ? 'key' : 'password';
 
@@ -113,7 +113,7 @@ class InlisliteSshClient
                 'exit_code' => null,
                 'stdout' => '',
                 'stderr' => '',
-                'error' => 'Tidak dapat terhubung via SSH: '.$e->getMessage(),
+                'error' => 'Tidak dapat terhubung ke server SSH. Periksa koneksi jaringan, host, dan kredensial pada file .env server.',
             ];
         }
     }

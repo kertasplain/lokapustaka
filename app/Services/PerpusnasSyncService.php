@@ -9,6 +9,7 @@ use App\Models\PerpusnasSyncLog;
 use App\Models\Perpustakaan;
 use App\Models\User;
 use App\Support\Uppercase;
+use App\Support\UrlSafetyValidator;
 use DOMDocument;
 use DOMElement;
 use Illuminate\Support\Facades\Cache;
@@ -266,10 +267,27 @@ class PerpusnasSyncService
         bool $onlyMagelang = true,
         string $sumber = 'endpoint',
     ): PerpusnasSyncLog {
+        if (! UrlSafetyValidator::isSafePublicHttpUrl($url)) {
+            return $this->recordFailure(
+                $actor,
+                $sumber,
+                $url,
+                'URL endpoint ditolak demi keamanan (hanya alamat publik HTTP/HTTPS yang diizinkan).',
+            );
+        }
+
         $timeout = (int) config('services.perpusnas.timeout', 30);
 
         try {
-            $request = Http::timeout($timeout)->accept('application/json, text/csv, text/html, text/plain, */*');
+            $request = Http::timeout($timeout)
+                ->withOptions([
+                    'allow_redirects' => [
+                        'max' => 3,
+                        'strict' => true,
+                        'protocols' => ['http', 'https'],
+                    ],
+                ])
+                ->accept('application/json, text/csv, text/html, text/plain, */*');
 
             if (filled($token)) {
                 $request = $request->withToken((string) $token);
@@ -1174,7 +1192,7 @@ class PerpusnasSyncService
 
         try {
             $dom = new DOMDocument;
-            $loaded = $dom->loadHTML('<?xml encoding="UTF-8">'.$htmlContent);
+            $loaded = $dom->loadHTML('<?xml encoding="UTF-8">'.$htmlContent, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
             if (! $loaded) {
                 return [];
             }

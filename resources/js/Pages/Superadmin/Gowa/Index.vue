@@ -8,6 +8,7 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import TextareaInput from '@/Components/TextareaInput.vue';
+import { formatPaginationLabel } from '@/utils/pagination';
 
 const props = defineProps({
     gowa: {
@@ -121,17 +122,6 @@ const resetNotifFilters = () => {
     notifStatus.value = '';
     notifPerPage.value = 6;
     applyNotifFilters();
-};
-
-const formatPaginationLabel = (label) => {
-    const raw = String(label ?? '');
-    if (raw.includes('Previous')) {
-        return '‹ Sebelumnya';
-    }
-    if (raw.includes('Next')) {
-        return 'Berikutnya ›';
-    }
-    return raw;
 };
 
 const ensureTabInUrl = (url, tabName) => {
@@ -1027,13 +1017,15 @@ const submitTest = () => {
                                         :class="link.active
                                             ? 'bg-[#082558] text-white border-[#082558] dark:bg-blue-600 dark:border-blue-600 shadow-sm'
                                             : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'"
-                                        v-html="formatPaginationLabel(link.label)"
-                                    />
+                                    >
+                                        {{ formatPaginationLabel(link.label) }}
+                                    </Link>
                                     <span
                                         v-else
                                         class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 text-slate-400"
-                                        v-html="formatPaginationLabel(link.label)"
-                                    />
+                                    >
+                                        {{ formatPaginationLabel(link.label) }}
+                                    </span>
                                 </template>
                             </div>
                         </div>
@@ -1243,13 +1235,15 @@ const submitTest = () => {
                                         :class="link.active
                                             ? 'bg-[#082558] text-white border-[#082558] dark:bg-blue-600 dark:border-blue-600 shadow-sm'
                                             : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'"
-                                        v-html="formatPaginationLabel(link.label)"
-                                    />
+                                    >
+                                        {{ formatPaginationLabel(link.label) }}
+                                    </Link>
                                     <span
                                         v-else
                                         class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 text-slate-400"
-                                        v-html="formatPaginationLabel(link.label)"
-                                    />
+                                    >
+                                        {{ formatPaginationLabel(link.label) }}
+                                    </span>
                                 </template>
                             </div>
                         </div>

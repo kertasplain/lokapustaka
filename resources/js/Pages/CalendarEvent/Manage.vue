@@ -10,6 +10,7 @@ import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
+import { formatPaginationLabel } from '@/utils/pagination';
 import TextareaInput from '@/Components/TextareaInput.vue';
 import TextInput from '@/Components/TextInput.vue';
 
@@ -745,13 +746,15 @@ const sendUpcomingDigest = () => {
                                 :class="link.active
                                     ? 'bg-[#1352B8] text-white'
                                     : 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'"
-                                v-html="link.label"
-                            />
+                            >
+                                {{ formatPaginationLabel(link.label) }}
+                            </Link>
                             <span
                                 v-else
                                 class="rounded-lg px-2.5 py-1 text-slate-400 border border-slate-200 dark:border-slate-800"
-                                v-html="link.label"
-                            />
+                            >
+                                {{ formatPaginationLabel(link.label) }}
+                            </span>
                         </template>
                     </div>
                 </div>

@@ -45,7 +45,7 @@ Route::get('/register/perpustakaan-search', PublicPerpustakaanSearchController::
     ->middleware('throttle:60,1')
     ->name('register.perpustakaan.search');
 
-Route::middleware('guest')->prefix('auth/google')->name('auth.google.')->group(function () {
+Route::middleware(['guest', 'throttle:20,1'])->prefix('auth/google')->name('auth.google.')->group(function () {
     Route::get('/redirect', [GoogleAuthController::class, 'redirect'])->name('redirect');
     Route::get('/callback', [GoogleAuthController::class, 'callback'])->name('callback');
 });
@@ -76,10 +76,14 @@ Route::middleware([
     Route::prefix('kelola-event')->name('events.')->middleware(['role_or_permission:superadmin|pustakawan|event.manage'])->group(function () {
         Route::get('/', [CalendarEventController::class, 'index'])->name('index');
         Route::post('/', [CalendarEventController::class, 'store'])->name('store');
-        Route::post('/notify-upcoming', [CalendarEventController::class, 'notifyUpcoming'])->name('notify-upcoming');
+        Route::post('/notify-upcoming', [CalendarEventController::class, 'notifyUpcoming'])
+            ->middleware('throttle:20,1')
+            ->name('notify-upcoming');
         Route::put('/{event}', [CalendarEventController::class, 'update'])->name('update');
         Route::delete('/{event}', [CalendarEventController::class, 'destroy'])->name('destroy');
-        Route::post('/{event}/notify', [CalendarEventController::class, 'notify'])->name('notify');
+        Route::post('/{event}/notify', [CalendarEventController::class, 'notify'])
+            ->middleware('throttle:20,1')
+            ->name('notify');
     });
 
     Route::prefix('pemustaka-wa-tidak-valid')
@@ -87,10 +91,16 @@ Route::middleware([
         ->middleware(['role:superadmin|admin_bidang_perpustakaan'])
         ->group(function () {
             Route::get('/', [InvalidWhatsappMemberController::class, 'index'])->name('index');
-            Route::get('/export', [InvalidWhatsappMemberController::class, 'export'])->name('export');
+            Route::get('/export', [InvalidWhatsappMemberController::class, 'export'])
+                ->middleware('throttle:20,1')
+                ->name('export');
             Route::put('/template', [InvalidWhatsappMemberController::class, 'updateTemplate'])->name('template.update');
-            Route::post('/notify-admin', [InvalidWhatsappMemberController::class, 'notifyAdmin'])->name('notify-admin');
-            Route::post('/{member}/notify', [InvalidWhatsappMemberController::class, 'notifySingle'])->name('notify');
+            Route::post('/notify-admin', [InvalidWhatsappMemberController::class, 'notifyAdmin'])
+                ->middleware('throttle:20,1')
+                ->name('notify-admin');
+            Route::post('/{member}/notify', [InvalidWhatsappMemberController::class, 'notifySingle'])
+                ->middleware('throttle:20,1')
+                ->name('notify');
             Route::patch('/{member}/resolve', [InvalidWhatsappMemberController::class, 'resolve'])->name('resolve');
             Route::patch('/{member}/reopen', [InvalidWhatsappMemberController::class, 'reopen'])->name('reopen');
         });
@@ -102,7 +112,9 @@ Route::middleware([
         Route::get('/perpustakaan', [SuperadminPerpustakaanController::class, 'index'])->name('perpustakaan.index');
         Route::get('/perpustakaan/create', [SuperadminPerpustakaanController::class, 'create'])->name('perpustakaan.create');
         Route::post('/perpustakaan', [SuperadminPerpustakaanController::class, 'store'])->name('perpustakaan.store');
-        Route::get('/perpustakaan/export', [SuperadminPerpustakaanController::class, 'export'])->name('perpustakaan.export');
+        Route::get('/perpustakaan/export', [SuperadminPerpustakaanController::class, 'export'])
+            ->middleware('throttle:20,1')
+            ->name('perpustakaan.export');
         Route::get('/perpustakaan/{perpustakaan}', [SuperadminPerpustakaanController::class, 'show'])->name('perpustakaan.show');
         Route::get('/perpustakaan/{perpustakaan}/edit', [SuperadminPerpustakaanController::class, 'edit'])->name('perpustakaan.edit');
         Route::put('/perpustakaan/{perpustakaan}', [SuperadminPerpustakaanController::class, 'update'])->name('perpustakaan.update');
@@ -118,8 +130,12 @@ Route::middleware([
         Route::post('/klaim-akun/{claim}/reject', [SuperadminKlaimController::class, 'reject'])->name('klaim.reject');
 
         Route::get('/sinkronisasi-perpusnas', [SuperadminPerpusnasSyncController::class, 'index'])->name('perpusnas-sync.index');
-        Route::post('/sinkronisasi-perpusnas/import', [SuperadminPerpusnasSyncController::class, 'importFile'])->name('perpusnas-sync.import');
-        Route::post('/sinkronisasi-perpusnas/endpoint', [SuperadminPerpusnasSyncController::class, 'syncEndpoint'])->name('perpusnas-sync.endpoint');
+        Route::post('/sinkronisasi-perpusnas/import', [SuperadminPerpusnasSyncController::class, 'importFile'])
+            ->middleware('throttle:15,1')
+            ->name('perpusnas-sync.import');
+        Route::post('/sinkronisasi-perpusnas/endpoint', [SuperadminPerpusnasSyncController::class, 'syncEndpoint'])
+            ->middleware('throttle:15,1')
+            ->name('perpusnas-sync.endpoint');
         Route::get('/sinkronisasi-perpusnas/template', [SuperadminPerpusnasSyncController::class, 'downloadTemplate'])->name('perpusnas-sync.template');
 
         Route::get('/admin-bidang', [SuperadminAdminBidangController::class, 'index'])->name('admin-bidang.index');
@@ -143,19 +159,39 @@ Route::middleware([
         Route::get('/gowa', [SuperadminGowaSettingController::class, 'edit'])->name('gowa.edit');
         Route::put('/gowa', [SuperadminGowaSettingController::class, 'update'])->name('gowa.update');
         Route::get('/gowa/status', [SuperadminGowaSettingController::class, 'status'])->name('gowa.status');
-        Route::post('/gowa/check-status', [SuperadminGowaSettingController::class, 'checkStatus'])->name('gowa.check-status');
-        Route::post('/gowa/test', [SuperadminGowaSettingController::class, 'test'])->name('gowa.test');
-        Route::post('/gowa/activation-logs/{user}/resend', [SuperadminGowaSettingController::class, 'resendActivation'])->name('gowa.activation-resend');
+        Route::post('/gowa/check-status', [SuperadminGowaSettingController::class, 'checkStatus'])
+            ->middleware('throttle:20,1')
+            ->name('gowa.check-status');
+        Route::post('/gowa/test', [SuperadminGowaSettingController::class, 'test'])
+            ->middleware('throttle:20,1')
+            ->name('gowa.test');
+        Route::post('/gowa/activation-logs/{user}/resend', [SuperadminGowaSettingController::class, 'resendActivation'])
+            ->middleware('throttle:20,1')
+            ->name('gowa.activation-resend');
 
         Route::get('/inlislite', [SuperadminInlisliteReminderController::class, 'edit'])->name('inlislite.edit');
         Route::put('/inlislite', [SuperadminInlisliteReminderController::class, 'update'])->name('inlislite.update');
-        Route::post('/inlislite/test-connection', [SuperadminInlisliteReminderController::class, 'testConnection'])->name('inlislite.test-connection');
-        Route::post('/inlislite/preview', [SuperadminInlisliteReminderController::class, 'preview'])->name('inlislite.preview');
-        Route::post('/inlislite/send', [SuperadminInlisliteReminderController::class, 'send'])->name('inlislite.send');
-        Route::post('/inlislite/circulation/preview', [SuperadminInlisliteReminderController::class, 'previewCirculation'])->name('inlislite.circulation.preview');
-        Route::post('/inlislite/circulation/send', [SuperadminInlisliteReminderController::class, 'sendCirculation'])->name('inlislite.circulation.send');
-        Route::post('/inlislite/sync-data', [SuperadminInlisliteReminderController::class, 'syncData'])->name('inlislite.sync-data');
-        Route::post('/inlislite/send-daily-report', [SuperadminInlisliteReminderController::class, 'sendDailyReport'])->name('inlislite.send-daily-report');
+        Route::post('/inlislite/test-connection', [SuperadminInlisliteReminderController::class, 'testConnection'])
+            ->middleware('throttle:20,1')
+            ->name('inlislite.test-connection');
+        Route::post('/inlislite/preview', [SuperadminInlisliteReminderController::class, 'preview'])
+            ->middleware('throttle:20,1')
+            ->name('inlislite.preview');
+        Route::post('/inlislite/send', [SuperadminInlisliteReminderController::class, 'send'])
+            ->middleware('throttle:20,1')
+            ->name('inlislite.send');
+        Route::post('/inlislite/circulation/preview', [SuperadminInlisliteReminderController::class, 'previewCirculation'])
+            ->middleware('throttle:20,1')
+            ->name('inlislite.circulation.preview');
+        Route::post('/inlislite/circulation/send', [SuperadminInlisliteReminderController::class, 'sendCirculation'])
+            ->middleware('throttle:20,1')
+            ->name('inlislite.circulation.send');
+        Route::post('/inlislite/sync-data', [SuperadminInlisliteReminderController::class, 'syncData'])
+            ->middleware('throttle:20,1')
+            ->name('inlislite.sync-data');
+        Route::post('/inlislite/send-daily-report', [SuperadminInlisliteReminderController::class, 'sendDailyReport'])
+            ->middleware('throttle:20,1')
+            ->name('inlislite.send-daily-report');
 
         Route::get('/google-auth', [SuperadminGoogleAuthSettingController::class, 'edit'])->name('google-auth.edit');
         Route::put('/google-auth', [SuperadminGoogleAuthSettingController::class, 'update'])->name('google-auth.update');
@@ -165,7 +201,9 @@ Route::middleware([
 
         Route::get('/security-notifications', [SuperadminSecurityNotificationSettingController::class, 'edit'])->name('security-notifications.edit');
         Route::put('/security-notifications', [SuperadminSecurityNotificationSettingController::class, 'update'])->name('security-notifications.update');
-        Route::post('/security-notifications/test', [SuperadminSecurityNotificationSettingController::class, 'test'])->name('security-notifications.test');
+        Route::post('/security-notifications/test', [SuperadminSecurityNotificationSettingController::class, 'test'])
+            ->middleware('throttle:20,1')
+            ->name('security-notifications.test');
 
         Route::get('/jenis-perpustakaan', [SuperadminMasterJenisController::class, 'index'])->name('jenis-perpustakaan.index');
         Route::post('/jenis-perpustakaan', [SuperadminMasterJenisController::class, 'store'])->name('jenis-perpustakaan.store');
@@ -196,7 +234,9 @@ Route::middleware([
 
     Route::prefix('mitra')->name('mitra.')->middleware(['not_superadmin', 'role_or_permission:mitra|perpustakaan.create'])->group(function () {
         Route::get('/dashboard', [MitraDashboardController::class, 'index'])->name('dashboard');
-        Route::post('/klaim-perpustakaan', [MitraKlaimController::class, 'store'])->name('klaim.store');
+        Route::post('/klaim-perpustakaan', [MitraKlaimController::class, 'store'])
+            ->middleware('throttle:15,1')
+            ->name('klaim.store');
         Route::resource('perpustakaan', MitraPerpustakaanController::class);
         Route::get('perpustakaan/{perpustakaan}/dokumen', [MitraPerpustakaanController::class, 'dokumen'])->name('perpustakaan.dokumen');
         Route::post('perpustakaan/{perpustakaan}/kunjungan', [MitraKunjunganBulananController::class, 'store'])->name('perpustakaan.kunjungan.store');

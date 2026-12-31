@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Superadmin;
 
+use App\Support\UrlSafetyValidator;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,7 +21,16 @@ class SyncPerpusnasEndpointRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'endpoint_url' => ['required', 'url', 'max:500'],
+            'endpoint_url' => [
+                'required',
+                'url:http,https',
+                'max:500',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! UrlSafetyValidator::isSafePublicHttpUrl((string) $value)) {
+                        $fail('URL endpoint tidak diizinkan karena mengarah ke alamat lokal/internal.');
+                    }
+                },
+            ],
             'api_token' => ['nullable', 'string', 'max:500'],
             'default_status' => ['required', Rule::in(['verified', 'pending'])],
             'only_magelang' => ['nullable', 'boolean'],

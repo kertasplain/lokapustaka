@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureSuperadminForApi;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\MonitorForeignIpAccess;
 use App\Http\Middleware\RestrictApiTokensToSuperadmin;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -25,10 +26,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
 
         $middleware->web(append: [
+            SecurityHeaders::class,
             HandleInertiaRequests::class,
             MonitorForeignIpAccess::class,
             RestrictApiTokensToSuperadmin::class,
             AddLinkHeadersForPreloadedAssets::class,
+        ]);
+
+        $middleware->api(append: [
+            SecurityHeaders::class,
         ]);
 
         $middleware->alias([

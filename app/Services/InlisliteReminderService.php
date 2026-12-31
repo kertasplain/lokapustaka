@@ -32,12 +32,12 @@ class InlisliteReminderService
     public function buildMysqlCommand(array $config, string $sql): string
     {
         $binary = trim((string) ($config['mysql_binary'] ?? 'mysql'));
-        if (preg_match('/^[A-Za-z0-9_\/\.\-]+$/', $binary) !== 1) {
+        if (preg_match('/^[A-Za-z0-9_\/][A-Za-z0-9_\/\.\-]*$/', $binary) !== 1) {
             $binary = 'mysql';
         }
 
         $dbHost = (string) ($config['db_host'] ?? '127.0.0.1');
-        $dbPort = (int) ($config['db_port'] ?? 3306);
+        $dbPort = max(1, min(65535, (int) ($config['db_port'] ?? 3306)));
         $dbUser = (string) ($config['db_username'] ?? 'root');
         $dbPassword = (string) ($config['db_password'] ?? '');
         $dbName = (string) ($config['db_database'] ?? 'inlislite_v3');

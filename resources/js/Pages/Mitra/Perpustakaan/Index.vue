@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import TextInput from '@/Components/TextInput.vue';
+import { formatPaginationLabel } from '@/utils/pagination';
 
 const props = defineProps({
     perpustakaans: Object,
@@ -224,13 +225,15 @@ const statusBadgeClass = (value) => {
                                 :href="link.url"
                                 class="px-3 py-1 text-sm rounded border"
                                 :class="link.active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-50'"
-                                v-html="link.label"
-                            />
+                            >
+                                {{ formatPaginationLabel(link.label) }}
+                            </Link>
                             <span
                                 v-else
                                 class="px-3 py-1 text-sm rounded border border-gray-200 dark:border-gray-700 text-gray-400"
-                                v-html="link.label"
-                            />
+                            >
+                                {{ formatPaginationLabel(link.label) }}
+                            </span>
                         </template>
                     </div>
                 </div>

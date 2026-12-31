@@ -2,9 +2,12 @@
 
 namespace App\Http\Requests\Superadmin;
 
+use App\Support\SvgSanitizer;
 use App\Support\Uppercase;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 
 class UpdateSiteSettingsRequest extends FormRequest
 {
@@ -37,8 +40,20 @@ class UpdateSiteSettingsRequest extends FormRequest
             'kontak_alamat' => ['nullable', 'string', 'max:300'],
             'kontak_email' => ['nullable', 'email', 'max:150'],
             'kontak_telepon' => ['nullable', 'string', 'max:50'],
-            'logo' => ['nullable', 'file', 'extensions:png,jpg,jpeg,webp,svg', 'max:2048'],
-            'favicon' => ['nullable', 'file', 'extensions:ico,png,svg,webp,jpg,jpeg', 'max:1024'],
+            'logo' => [
+                'nullable',
+                'file',
+                'extensions:png,jpg,jpeg,webp,svg',
+                'max:2048',
+                $this->svgSafetyRule(),
+            ],
+            'favicon' => [
+                'nullable',
+                'file',
+                'extensions:ico,png,svg,webp,jpg,jpeg',
+                'max:1024',
+                $this->svgSafetyRule(),
+            ],
             'remove_logo' => ['nullable', 'boolean'],
             'remove_favicon' => ['nullable', 'boolean'],
             'favicon_follow_logo' => ['nullable', 'boolean'],
@@ -122,5 +137,25 @@ class UpdateSiteSettingsRequest extends FormRequest
             'favicon.extensions' => 'Favicon harus berformat ICO, PNG, SVG, WEBP, JPG, atau JPEG.',
             'favicon.max' => 'Ukuran file favicon maksimal 1 MB.',
         ];
+    }
+
+    private function svgSafetyRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (! $value instanceof UploadedFile) {
+                return;
+            }
+
+            $extension = strtolower($value->getClientOriginalExtension());
+            $mime = strtolower((string) $value->getMimeType());
+            if ($extension !== 'svg' && ! str_contains($mime, 'svg')) {
+                return;
+            }
+
+            $content = @file_get_contents($value->getRealPath());
+            if ($content === false || ! SvgSanitizer::isSafe($content)) {
+                $fail('File SVG mengandung elemen atau skrip yang tidak aman.');
+            }
+        };
     }
 }

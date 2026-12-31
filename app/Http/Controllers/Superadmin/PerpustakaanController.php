@@ -17,6 +17,8 @@ use App\Models\VerifikasiLog;
 use App\Services\MasterJenisCacheService;
 use App\Services\VerifikasiPerpustakaanService;
 use App\Services\WilayahCacheService;
+use App\Support\CsvSanitizer;
+use App\Support\PrivateDocumentResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -424,11 +426,7 @@ class PerpustakaanController extends Controller
     {
         Gate::authorize('view', $perpustakaan);
 
-        if (! $perpustakaan->dokumen_sk_path || ! Storage::disk('local')->exists($perpustakaan->dokumen_sk_path)) {
-            abort(404, 'Dokumen SK tidak ditemukan.');
-        }
-
-        return Storage::disk('local')->response($perpustakaan->dokumen_sk_path);
+        return PrivateDocumentResponse::serve($perpustakaan->dokumen_sk_path);
     }
 
     public function export(Request $request): StreamedResponse
@@ -472,7 +470,7 @@ class PerpustakaanController extends Controller
             ]);
 
             foreach ($query->lazy(200) as $item) {
-                fputcsv($handle, [
+                fputcsv($handle, CsvSanitizer::row([
                     $item->npp,
                     $item->nama,
                     $item->jenisLabel($this->jenisCache->getLabelMap()),
@@ -500,12 +498,14 @@ class PerpustakaanController extends Controller
                     $item->user?->name,
                     $item->user?->email,
                     $item->verified_at?->format('Y-m-d H:i:s'),
-                ]);
+                ]));
             }
 
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
         ]);
     }
 

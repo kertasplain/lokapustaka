@@ -6,6 +6,7 @@ use App\Models\InlisliteInvalidWhatsappMember;
 use App\Services\GowaNotificationService;
 use App\Services\GowaSettingService;
 use App\Services\InvalidWhatsappMemberService;
+use App\Support\CsvSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -185,7 +186,7 @@ class InvalidWhatsappMemberController extends Controller
             ]);
 
             foreach ($rows as $row) {
-                fputcsv($handle, [
+                fputcsv($handle, CsvSanitizer::row([
                     $row->member_no,
                     $row->member_name,
                     $row->phone ?? '',
@@ -200,12 +201,14 @@ class InvalidWhatsappMemberController extends Controller
                     $row->resolved_at?->timezone('Asia/Jakarta')->format('Y-m-d H:i') ?? '',
                     $row->resolvedBy?->name ?? '',
                     $row->notes ?? '',
-                ]);
+                ]));
             }
 
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
         ]);
     }
 

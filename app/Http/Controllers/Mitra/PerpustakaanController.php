@@ -12,6 +12,7 @@ use App\Models\Perpustakaan;
 use App\Models\VerifikasiLog;
 use App\Services\MasterJenisCacheService;
 use App\Services\WilayahCacheService;
+use App\Support\PrivateDocumentResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -383,11 +384,7 @@ class PerpustakaanController extends Controller
     {
         Gate::authorize('view', $perpustakaan);
 
-        if (! $perpustakaan->dokumen_sk_path || ! Storage::disk('local')->exists($perpustakaan->dokumen_sk_path)) {
-            abort(404, 'Dokumen SK tidak ditemukan.');
-        }
-
-        return Storage::disk('local')->response($perpustakaan->dokumen_sk_path);
+        return PrivateDocumentResponse::serve($perpustakaan->dokumen_sk_path);
     }
 
     private function forgetStatsCache(): void

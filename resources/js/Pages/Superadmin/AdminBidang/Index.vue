@@ -7,6 +7,7 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
+import { formatPaginationLabel } from '@/utils/pagination';
 
 const props = defineProps({
     admins: Object,
@@ -149,8 +150,8 @@ const destroyAdmin = (admin) => {
 
                     <div v-if="admins.links && admins.links.length > 3" class="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex flex-wrap gap-1 justify-end">
                         <template v-for="(link, index) in admins.links" :key="index">
-                            <Link v-if="link.url" :href="link.url" class="px-3 py-1 text-sm rounded border" :class="link.active ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300'" v-html="link.label" />
-                            <span v-else class="px-3 py-1 text-sm rounded border border-gray-200 dark:border-gray-700 text-gray-400" v-html="link.label" />
+                            <Link v-if="link.url" :href="link.url" class="px-3 py-1 text-sm rounded border" :class="link.active ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300'">{{ formatPaginationLabel(link.label) }}</Link>
+                            <span v-else class="px-3 py-1 text-sm rounded border border-gray-200 dark:border-gray-700 text-gray-400">{{ formatPaginationLabel(link.label) }}</span>
                         </template>
                     </div>
                 </div>
