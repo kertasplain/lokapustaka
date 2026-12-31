@@ -27,13 +27,23 @@ class GowaSettingController extends Controller
 
     public function edit(Request $request): Response
     {
+        $allowedPerPage = [6, 12, 24, 50];
+
         $logSearch = trim((string) $request->query('log_search', ''));
         $logStatus = trim((string) $request->query('log_status', ''));
+        $logPerPage = (int) $request->query('log_per_page', 6);
+        if (! in_array($logPerPage, $allowedPerPage, true)) {
+            $logPerPage = 6;
+        }
         $tab = trim((string) $request->query('tab', ''));
 
         $notifSearch = trim((string) $request->query('notif_search', ''));
         $notifType = trim((string) $request->query('notif_type', ''));
         $notifStatus = trim((string) $request->query('notif_status', ''));
+        $notifPerPage = (int) $request->query('notif_per_page', 6);
+        if (! in_array($notifPerPage, $allowedPerPage, true)) {
+            $notifPerPage = 6;
+        }
 
         $notificationStats = [
             'total' => 0,
@@ -100,7 +110,7 @@ class GowaSettingController extends Controller
             ];
 
             $notificationLogs = $notifQuery
-                ->paginate(15, ['*'], 'notif_page')
+                ->paginate($notifPerPage, ['*'], 'notif_page')
                 ->withQueryString()
                 ->through($formatNotificationLog)
                 ->toArray();
@@ -151,7 +161,7 @@ class GowaSettingController extends Controller
             }
 
             $activationLogs = $query
-                ->paginate(15)
+                ->paginate($logPerPage)
                 ->withQueryString()
                 ->through(fn (MitraActivationLog $log): array => [
                     'id' => $log->id,
@@ -181,6 +191,7 @@ class GowaSettingController extends Controller
             'logFilters' => [
                 'search' => $logSearch,
                 'status' => $logStatus,
+                'per_page' => $logPerPage,
                 'tab' => $tab,
             ],
             'notificationLogs' => $notificationLogs,
@@ -190,6 +201,7 @@ class GowaSettingController extends Controller
                 'search' => $notifSearch,
                 'type' => $notifType,
                 'status' => $notifStatus,
+                'per_page' => $notifPerPage,
             ],
         ]);
     }
