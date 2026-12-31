@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\GowaNotificationLog;
+use App\Models\InlisliteInvalidWhatsappMember;
 use App\Models\InlisliteReminderLog;
 use App\Models\KunjunganBulanan;
 use App\Models\Perpustakaan;
@@ -982,6 +983,119 @@ test('reminder message formatter resolves cheerful default template and all new 
         ->toContain('Selamat pagi|Jumat, 1 Januari 2027|besok|')
         ->toContain('(0293) 788240')
         ->toContain('dispuspa@magelangkab.go.id');
+
+    Carbon::setTestNow();
+});
+
+test('failed notifications are attempted only once across circulation, h-1 reminders, and daily report to protect whatsapp account', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+    $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
+
+    configureInlislite();
+    configureGowaForReminder();
+    app(GowaSettingService::class)->update([
+        'gowa_enabled' => true,
+        'gowa_base_url' => 'http://gowa.internal:3000',
+        'gowa_admin_bidang_phones' => '081234567890',
+    ]);
+    app(InlisliteSettingService::class)->update([
+        'inlislite_loan_notif_enabled' => true,
+        'inlislite_return_notif_enabled' => true,
+        'inlislite_daily_report_enabled' => true,
+        'inlislite_daily_report_time' => '15:30',
+    ]);
+
+    Sleep::fake();
+    Carbon::setTestNow(Carbon::create(2026, 12, 31, 10, 0, 0, 'Asia/Jakarta'));
+
+    $loanTsv = implode("\n", [
+        "701\tMBR_FAIL1\tAndi Gagal\t085700000001\tBuku A\tBC701\t2026-12-31\t2027-01-07",
+        "702\tMBR_FAIL2\tBudi Server\t085700000002\tBuku B\tBC702\t2026-12-31\t2027-01-07",
+        "703\tMBR_EMPTY\tCitra Kosong\t\tBuku C\tBC703\t2026-12-31\t2027-01-07",
+    ]);
+    $returnTsv = "704\tMBR_FAIL1\tAndi Gagal\t085700000001\tBuku A\tBC701\t2026-12-31\t2026-12-20\n";
+    $dueTsv = "801\tMBR_DUE1\tDina Tempo\t085700000003\tBuku D\tBC801\t2027-01-01\t2026-12-24\n";
+    $dailyTsv = implode("\n", [
+        "kunjungan_anggota_hari_ini\t10",
+        "kunjungan_non_anggota_hari_ini\t5",
+        "kunjungan_rombongan_hari_ini\t0",
+        "jumlah_rombongan_hari_ini\t0",
+        "peminjaman_hari_ini\t4",
+        "peminjam_hari_ini\t2",
+        "pendaftar_hari_ini\t1",
+    ]);
+
+    $mockSsh = Mockery::mock(InlisliteSshClient::class);
+    $mockSsh->shouldReceive('execute')->andReturnUsing(function (array $cfg, string $cmd) use ($loanTsv, $returnTsv, $dueTsv, $dailyTsv): array {
+        if (str_contains($cmd, 'ActualReturn IS NOT NULL')) {
+            return ['ok' => true, 'exit_code' => 0, 'stdout' => $returnTsv, 'stderr' => '', 'error' => null];
+        }
+        if (str_contains($cmd, 'ActualReturn IS NULL') && str_contains($cmd, 'DATE(cli.LoanDate)')) {
+            return ['ok' => true, 'exit_code' => 0, 'stdout' => $loanTsv, 'stderr' => '', 'error' => null];
+        }
+        if (str_contains($cmd, '2027-01-01')) {
+            return ['ok' => true, 'exit_code' => 0, 'stdout' => $dueTsv, 'stderr' => '', 'error' => null];
+        }
+
+        return ['ok' => true, 'exit_code' => 0, 'stdout' => $dailyTsv, 'stderr' => '', 'error' => null];
+    });
+    $this->app->instance(InlisliteSshClient::class, $mockSsh);
+
+    Http::fake([
+        'http://gowa.internal:3000/send/message' => Http::sequence()
+            ->push(['message' => 'recipient is not on WhatsApp: 6285700000001'], 400) // loan MBR_FAIL1
+            ->push(['message' => 'Internal error'], 500) // loan MBR_FAIL2
+            ->push(['message' => 'recipient is not on WhatsApp: 6285700000003'], 400) // H-1 MBR_DUE1
+            ->push(['message' => 'Gateway down'], 500), // daily report
+    ]);
+
+    // 1. Run circulation first time: only MBR_FAIL1 & MBR_FAIL2 call GOWA (2 calls); MBR_EMPTY fails without HTTP.
+    //    Return for MBR_FAIL1 is skipped automatically because MBR_FAIL1 just got flagged not_on_whatsapp!
+    $this->artisan('inlislite:send-circulation-notifications', ['--scheduled' => true])->assertSuccessful();
+    Http::assertSentCount(2);
+    expect(InlisliteReminderLog::where('notification_type', InlisliteReminderLog::TYPE_LOAN)->where('status', 'failed')->count())->toBe(3);
+    expect(InlisliteReminderLog::where('notification_type', InlisliteReminderLog::TYPE_RETURN)->where('status', 'failed')->count())->toBe(1);
+    expect(InlisliteReminderLog::where('notification_type', InlisliteReminderLog::TYPE_RETURN)->value('error_message'))
+        ->toContain('dilewati otomatis');
+
+    // 2. Run circulation second time 1 minute later -> 0 new HTTP calls & 0 duplicate logs
+    Carbon::setTestNow(Carbon::create(2026, 12, 31, 10, 1, 0, 'Asia/Jakarta'));
+    $this->artisan('inlislite:send-circulation-notifications', ['--scheduled' => true])->assertSuccessful();
+    Http::assertSentCount(2);
+    expect(InlisliteReminderLog::where('notification_type', InlisliteReminderLog::TYPE_LOAN)->count())->toBe(3);
+    expect(InlisliteReminderLog::where('notification_type', InlisliteReminderLog::TYPE_RETURN)->count())->toBe(1);
+
+    // 3. Reminder H-1 fails once -> second non-force run sends 0 new HTTP calls
+    $this->actingAs($superadmin, 'sanctum')
+        ->post(route('superadmin.inlislite.send'), ['due_date' => '2027-01-01'])
+        ->assertRedirect(route('superadmin.inlislite.edit'));
+    Http::assertSentCount(3);
+    expect(InlisliteReminderLog::where('notification_type', InlisliteReminderLog::TYPE_DUE_REMINDER)->where('status', 'failed')->count())->toBe(1);
+
+    $this->actingAs($superadmin, 'sanctum')
+        ->post(route('superadmin.inlislite.send'), ['due_date' => '2027-01-01'])
+        ->assertRedirect(route('superadmin.inlislite.edit'));
+    Http::assertSentCount(3);
+    expect(InlisliteReminderLog::where('notification_type', InlisliteReminderLog::TYPE_DUE_REMINDER)->count())->toBe(1);
+
+    // Preview reports already_failed = true so UI never shows it as "Belum Dikirim"
+    $this->actingAs($superadmin, 'sanctum')
+        ->postJson(route('superadmin.inlislite.preview'), ['due_date' => '2027-01-01'])
+        ->assertOk()
+        ->assertJsonPath('items.0.already_failed', true)
+        ->assertJsonPath('items.0.already_attempted', true)
+        ->assertJsonPath('items.0.known_not_on_whatsapp', true);
+
+    // 4. Daily report fails once -> second scheduled/non-force run on same day skips calling GOWA
+    Carbon::setTestNow(Carbon::create(2026, 12, 31, 15, 30, 0, 'Asia/Jakarta'));
+    $this->artisan('inlislite:send-daily-report', ['--scheduled' => true])->assertFailed();
+    Http::assertSentCount(4);
+
+    $this->artisan('inlislite:send-daily-report', ['--scheduled' => true])->assertSuccessful();
+    Http::assertSentCount(4);
+
+    // Confirm known not_on_whatsapp record exists for MBR_FAIL1
+    expect(InlisliteInvalidWhatsappMember::where('member_no', 'MBR_FAIL1')->where('status', InlisliteInvalidWhatsappMember::STATUS_PENDING)->exists())->toBeTrue();
 
     Carbon::setTestNow();
 });

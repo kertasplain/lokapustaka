@@ -163,7 +163,7 @@ class CalendarEventNotificationService
             GowaNotificationLog::SOURCE_SCHEDULED,
         );
 
-        if ($dispatch['sent'] > 0) {
+        if (($dispatch['sent'] + $dispatch['failed']) > 0) {
             CalendarEvent::query()
                 ->whereIn('id', $events->pluck('id')->all())
                 ->update(['notified_upcoming_at' => now()]);

@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\GowaNotificationLog;
+use App\Models\InlisliteInvalidWhatsappMember;
 use App\Models\InlisliteReminderLog;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
 
 class InlisliteReminderService
@@ -228,12 +230,28 @@ class InlisliteReminderService
         }
 
         if ($grouped !== []) {
-            $sentMemberNos = InlisliteReminderLog::query()
+            $memberNos = array_values(array_unique(array_column($grouped, 'member_no')));
+            $knownInvalidMap = $this->loadKnownNotOnWhatsappPhones($memberNos);
+
+            $attemptedLogs = InlisliteReminderLog::query()
                 ->where('notification_type', InlisliteReminderLog::TYPE_DUE_REMINDER)
                 ->whereDate('due_date', $dueDate)
-                ->where('status', InlisliteReminderLog::STATUS_SENT)
-                ->pluck('member_no')
-                ->all();
+                ->whereIn('status', [
+                    InlisliteReminderLog::STATUS_SENT,
+                    InlisliteReminderLog::STATUS_FAILED,
+                ])
+                ->get(['member_no', 'status']);
+
+            $sentMemberNos = [];
+            $failedMemberNos = [];
+            foreach ($attemptedLogs as $log) {
+                $mNo = (string) $log->member_no;
+                if ($log->status === InlisliteReminderLog::STATUS_SENT) {
+                    $sentMemberNos[$mNo] = true;
+                } elseif ($log->status === InlisliteReminderLog::STATUS_FAILED) {
+                    $failedMemberNos[$mNo] = true;
+                }
+            }
 
             foreach ($grouped as &$item) {
                 sort($item['loan_dates']);
@@ -243,7 +261,13 @@ class InlisliteReminderService
                 );
                 $item['loan_date'] = $item['loan_dates'][0] ?? '';
                 $item['loan_date_formatted'] = implode(', ', $formattedDates);
-                $item['already_sent'] = in_array($item['member_no'], $sentMemberNos, true);
+                $alreadySent = isset($sentMemberNos[$item['member_no']]);
+                $alreadyFailed = ! $alreadySent && isset($failedMemberNos[$item['member_no']]);
+                $item['already_sent'] = $alreadySent;
+                $item['already_failed'] = $alreadyFailed;
+                $item['already_attempted'] = $alreadySent || $alreadyFailed;
+                $item['known_not_on_whatsapp'] = $item['has_valid_phone']
+                    && isset($knownInvalidMap[$item['member_no']][$item['normalized_phone']]);
                 $item['books_count'] = count($item['books']);
             }
             unset($item);
@@ -372,7 +396,7 @@ class InlisliteReminderService
         $hasDispatched = false;
 
         foreach ($fetch['items'] as $group) {
-            if (! $force && ! empty($group['already_sent'])) {
+            if (! $force && (! empty($group['already_sent']) || ! empty($group['already_failed']) || ! empty($group['already_attempted']))) {
                 $skipped++;
 
                 continue;
@@ -417,6 +441,26 @@ class InlisliteReminderService
                     $fetch['due_date'],
                     $booksSummary,
                 );
+                $failed++;
+
+                continue;
+            }
+
+            if (! $force && ! empty($group['known_not_on_whatsapp'])) {
+                InlisliteReminderLog::create([
+                    'notification_type' => InlisliteReminderLog::TYPE_DUE_REMINDER,
+                    'due_date' => $fetch['due_date'],
+                    'member_no' => $group['member_no'],
+                    'member_name' => $group['member_name'],
+                    'phone' => $group['normalized_phone'],
+                    'books_count' => count($group['books']),
+                    'books_summary' => $booksSummary,
+                    'loan_item_ids' => $loanItemIds ?: null,
+                    'status' => InlisliteReminderLog::STATUS_FAILED,
+                    'error_message' => 'Nomor sudah tercatat tidak ada di WhatsApp (dilewati otomatis demi keamanan akun WA).',
+                    'sent_at' => null,
+                    'triggered_by' => $triggeredBy?->id,
+                ]);
                 $failed++;
 
                 continue;
@@ -496,7 +540,7 @@ class InlisliteReminderService
             'sent' => $sent,
             'skipped' => $skipped,
             'failed' => $failed,
-            'message' => "Proses reminder jatuh tempo {$fetch['due_date']} selesai. Terkirim: {$sent}, Dilewati (sudah terkirim): {$skipped}, Gagal: {$failed}.",
+            'message' => "Proses reminder jatuh tempo {$fetch['due_date']} selesai. Terkirim: {$sent}, Dilewati (sudah terkirim/gagal): {$skipped}, Gagal: {$failed}.",
         ];
     }
 
@@ -669,32 +713,61 @@ class InlisliteReminderService
         }
 
         if ($grouped !== []) {
-            $sentLogs = InlisliteReminderLog::query()
+            $memberNos = array_values(array_unique(array_column($grouped, 'member_no')));
+            $knownInvalidMap = $this->loadKnownNotOnWhatsappPhones($memberNos);
+
+            $attemptedLogs = InlisliteReminderLog::query()
                 ->where('notification_type', $type)
                 ->whereDate('due_date', $eventDate)
-                ->where('status', InlisliteReminderLog::STATUS_SENT)
-                ->get(['member_no', 'loan_item_ids']);
+                ->whereIn('status', [
+                    InlisliteReminderLog::STATUS_SENT,
+                    InlisliteReminderLog::STATUS_FAILED,
+                ])
+                ->get(['member_no', 'loan_item_ids', 'status']);
 
             $sentItemIdsByMember = [];
-            foreach ($sentLogs as $log) {
+            $failedItemIdsByMember = [];
+            $failedAllByMember = [];
+            foreach ($attemptedLogs as $log) {
                 $memberKey = (string) $log->member_no;
                 $ids = array_values(array_filter(array_map('trim', explode(',', (string) ($log->loan_item_ids ?? '')))));
-                if (! isset($sentItemIdsByMember[$memberKey])) {
-                    $sentItemIdsByMember[$memberKey] = [];
-                }
-                foreach ($ids as $id) {
-                    $sentItemIdsByMember[$memberKey][$id] = true;
+                if ($log->status === InlisliteReminderLog::STATUS_SENT) {
+                    if (! isset($sentItemIdsByMember[$memberKey])) {
+                        $sentItemIdsByMember[$memberKey] = [];
+                    }
+                    foreach ($ids as $id) {
+                        $sentItemIdsByMember[$memberKey][$id] = true;
+                    }
+                } elseif ($log->status === InlisliteReminderLog::STATUS_FAILED) {
+                    if ($ids === []) {
+                        $failedAllByMember[$memberKey] = true;
+                    } else {
+                        if (! isset($failedItemIdsByMember[$memberKey])) {
+                            $failedItemIdsByMember[$memberKey] = [];
+                        }
+                        foreach ($ids as $id) {
+                            $failedItemIdsByMember[$memberKey][$id] = true;
+                        }
+                    }
                 }
             }
 
             foreach ($grouped as &$item) {
                 $sentMap = $sentItemIdsByMember[$item['member_no']] ?? [];
+                $failedMap = $failedItemIdsByMember[$item['member_no']] ?? [];
+                $failedAll = ! empty($failedAllByMember[$item['member_no']]);
                 $unsentBooks = [];
                 $unsentIds = [];
+                $allSent = $item['books'] !== [];
 
                 foreach ($item['books'] as $book) {
                     $itemId = (string) ($book['loan_item_id'] ?? '');
-                    if ($itemId !== '' && isset($sentMap[$itemId])) {
+                    $isSent = $itemId !== '' && isset($sentMap[$itemId]);
+                    if (! $isSent) {
+                        $allSent = false;
+                    }
+                    $isFailed = $failedAll || ($itemId !== '' && isset($failedMap[$itemId]));
+                    if ($isSent || $isFailed) {
                         continue;
                     }
                     $unsentBooks[] = $book;
@@ -703,7 +776,11 @@ class InlisliteReminderService
                     }
                 }
 
-                $item['already_sent'] = $item['books'] !== [] && $unsentBooks === [];
+                $item['already_sent'] = $allSent;
+                $item['already_failed'] = ! $allSent && $item['books'] !== [] && $unsentBooks === [];
+                $item['already_attempted'] = $item['books'] !== [] && $unsentBooks === [];
+                $item['known_not_on_whatsapp'] = $item['has_valid_phone']
+                    && isset($knownInvalidMap[$item['member_no']][$item['normalized_phone']]);
                 $item['unsent_books'] = $unsentBooks;
                 $item['unsent_loan_item_ids'] = $unsentIds;
                 $item['unsent_books_count'] = count($unsentBooks);
@@ -856,7 +933,7 @@ class InlisliteReminderService
         $hasDispatched = $delayBeforeFirst;
 
         foreach ($fetch['items'] as $group) {
-            if (! $force && ! empty($group['already_sent'])) {
+            if (! $force && (! empty($group['already_sent']) || ! empty($group['already_failed']) || ! empty($group['already_attempted']))) {
                 $skipped++;
 
                 continue;
@@ -917,6 +994,26 @@ class InlisliteReminderService
                     $fetch['event_date'],
                     $booksSummary,
                 );
+                $failed++;
+
+                continue;
+            }
+
+            if (! $force && ! empty($group['known_not_on_whatsapp'])) {
+                InlisliteReminderLog::create([
+                    'notification_type' => $type,
+                    'due_date' => $fetch['event_date'],
+                    'member_no' => $group['member_no'],
+                    'member_name' => $group['member_name'],
+                    'phone' => $group['normalized_phone'],
+                    'books_count' => count($targetBooks),
+                    'books_summary' => $booksSummary,
+                    'loan_item_ids' => $loanItemIdsStr ?: null,
+                    'status' => InlisliteReminderLog::STATUS_FAILED,
+                    'error_message' => 'Nomor sudah tercatat tidak ada di WhatsApp (dilewati otomatis demi keamanan akun WA).',
+                    'sent_at' => null,
+                    'triggered_by' => $triggeredBy?->id,
+                ]);
                 $failed++;
 
                 continue;
@@ -1000,7 +1097,34 @@ class InlisliteReminderService
             'sent' => $sent,
             'skipped' => $skipped,
             'failed' => $failed,
-            'message' => "Proses notifikasi {$label} {$fetch['event_date']} selesai. Terkirim: {$sent}, Dilewati (sudah terkirim): {$skipped}, Gagal: {$failed}.",
+            'message' => "Proses notifikasi {$label} {$fetch['event_date']} selesai. Terkirim: {$sent}, Dilewati (sudah terkirim/gagal): {$skipped}, Gagal: {$failed}.",
         ];
+    }
+
+    /**
+     * @param  list<string>  $memberNos
+     * @return array<string, array<string, bool>>
+     */
+    private function loadKnownNotOnWhatsappPhones(array $memberNos): array
+    {
+        if ($memberNos === [] || ! Schema::hasTable('inlislite_invalid_whatsapp_members')) {
+            return [];
+        }
+
+        $rows = InlisliteInvalidWhatsappMember::query()
+            ->where('status', InlisliteInvalidWhatsappMember::STATUS_PENDING)
+            ->where('failure_type', InlisliteInvalidWhatsappMember::TYPE_NOT_ON_WHATSAPP)
+            ->whereIn('member_no', $memberNos)
+            ->get(['member_no', 'phone']);
+
+        $map = [];
+        foreach ($rows as $row) {
+            $normalized = $this->gowaNotifier->normalizeRecipient((string) ($row->phone ?? ''));
+            if ($normalized !== null) {
+                $map[(string) $row->member_no][$normalized] = true;
+            }
+        }
+
+        return $map;
     }
 }

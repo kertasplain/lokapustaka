@@ -250,7 +250,7 @@ class InvalidWhatsappMemberService
             }
         }
 
-        if ($sent > 0) {
+        if (($sent + $failed) > 0) {
             InlisliteInvalidWhatsappMember::query()
                 ->whereIn('id', $members->pluck('id')->all())
                 ->update(['admin_notified_at' => now()]);

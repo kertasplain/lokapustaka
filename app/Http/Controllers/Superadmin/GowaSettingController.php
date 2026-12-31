@@ -49,8 +49,6 @@ class GowaSettingController extends Controller
             'total' => 0,
         ];
 
-        $recentTestLogs = [];
-
         if (Schema::hasTable('gowa_notification_logs')) {
             $notificationStats = [
                 'total' => GowaNotificationLog::query()->count(),
@@ -106,16 +104,6 @@ class GowaSettingController extends Controller
                 ->withQueryString()
                 ->through($formatNotificationLog)
                 ->toArray();
-
-            $recentTestLogs = GowaNotificationLog::query()
-                ->with('triggeredBy:id,name')
-                ->where('notification_type', GowaNotificationLog::TYPE_TEST)
-                ->latest('id')
-                ->limit(5)
-                ->get()
-                ->map($formatNotificationLog)
-                ->values()
-                ->all();
         }
 
         $activationStats = [
@@ -203,7 +191,6 @@ class GowaSettingController extends Controller
                 'type' => $notifType,
                 'status' => $notifStatus,
             ],
-            'recentTestLogs' => $recentTestLogs,
         ]);
     }
 

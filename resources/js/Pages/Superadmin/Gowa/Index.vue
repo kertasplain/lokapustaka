@@ -42,31 +42,29 @@ const props = defineProps({
         type: Object,
         default: () => ({ search: '', type: '', status: '' }),
     },
-    recentTestLogs: {
-        type: Array,
-        default: () => [],
-    },
 });
 
-const initialTab = props.logFilters?.tab === 'notif'
+const hasNotifFilters = Boolean(
+    props.logFilters?.tab === 'notif'
     || props.notifFilters?.search
     || props.notifFilters?.type
-    || props.notifFilters?.status
-    ? 'notif'
-    : (props.logFilters?.tab === 'riwayat'
-        || props.logFilters?.search
-        || props.logFilters?.status
-        ? 'riwayat'
-        : 'koneksi');
+    || props.notifFilters?.status,
+);
 
-const activeTab = ref(initialTab);
+const hasActivationFilters = Boolean(
+    props.logFilters?.tab === 'riwayat'
+    || props.logFilters?.search
+    || props.logFilters?.status,
+);
+
+const activeTab = ref(hasNotifFilters || hasActivationFilters ? 'riwayat' : 'koneksi');
+const historySubTab = ref(hasActivationFilters && !hasNotifFilters ? 'aktivasi' : 'notif');
 
 const tabs = computed(() => [
     { id: 'koneksi', label: 'Koneksi & Akun WA' },
     { id: 'penerima', label: 'Penerima & Template' },
     { id: 'uji', label: 'Uji Coba Kirim' },
-    { id: 'notif', label: 'Riwayat Pengiriman Notif', count: Number(props.notificationStats?.total ?? 0) },
-    { id: 'riwayat', label: 'Riwayat Link Aktivasi', count: Number(props.activationStats?.total ?? 0) },
+    { id: 'riwayat', label: 'Riwayat Pengiriman', count: Number(props.notificationStats?.total ?? 0) },
 ]);
 
 const logSearch = ref(props.logFilters?.search ?? '');
@@ -83,8 +81,10 @@ watch(() => props.logFilters, (val) => {
     logStatus.value = val?.status ?? '';
     if (val?.tab === 'riwayat') {
         activeTab.value = 'riwayat';
+        historySubTab.value = 'aktivasi';
     } else if (val?.tab === 'notif') {
-        activeTab.value = 'notif';
+        activeTab.value = 'riwayat';
+        historySubTab.value = 'notif';
     }
 });
 
@@ -711,122 +711,97 @@ const submitTest = () => {
                 </form>
 
                 <!-- TAB 3: Uji Coba Kirim WhatsApp -->
-                <div v-show="activeTab === 'uji'" class="space-y-6">
-                    <section
-                        class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
-                    >
-                        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
-                            <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                                Uji Coba Kirim WhatsApp
-                            </h3>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">
-                                Simpan pengaturan terlebih dahulu sebelum mengirim pesan uji coba menggunakan konfigurasi GOWA yang tersimpan.
-                            </p>
-                        </div>
-
-                        <form class="p-6 space-y-4" @submit.prevent="submitTest">
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <InputLabel for="test_phone" value="Nomor WhatsApp / ID Grup Tujuan (Opsional)" />
-                                    <TextInput
-                                        id="test_phone"
-                                        v-model="testForm.test_phone"
-                                        :uppercase="false"
-                                        type="text"
-                                        class="mt-1 block w-full"
-                                        placeholder="Kosongkan untuk pakai nomor Admin Bidang pertama"
-                                    />
-                                    <InputError :message="testForm.errors.test_phone" class="mt-1" />
-                                </div>
-
-                                <div>
-                                    <InputLabel for="test_message" value="Pesan Uji Coba" />
-                                    <TextInput
-                                        id="test_message"
-                                        v-model="testForm.test_message"
-                                        :uppercase="false"
-                                        type="text"
-                                        class="mt-1 block w-full"
-                                    />
-                                    <InputError :message="testForm.errors.test_message" class="mt-1" />
-                                </div>
-                            </div>
-
-                            <div class="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
-                                <PrimaryButton type="submit" :disabled="testForm.processing">
-                                    Kirim Pesan Uji Coba
-                                </PrimaryButton>
-                            </div>
-                        </form>
-                    </section>
-
-                    <!-- Riwayat Uji Coba Terkirim -->
-                    <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <h4 class="text-sm font-bold text-[#082558] dark:text-white">
-                                    Riwayat Uji Coba Terkirim
-                                </h4>
-                                <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                                    Menampilkan 5 pengiriman pesan uji coba terakhir.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline"
-                                @click="activeTab = 'notif'"
-                            >
-                                Lihat Semua Riwayat Notif &rarr;
-                            </button>
-                        </div>
-
-                        <div v-if="!recentTestLogs || recentTestLogs.length === 0" class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                            Belum ada riwayat uji coba pengiriman WhatsApp.
-                        </div>
-
-                        <div v-else class="overflow-x-auto">
-                            <table class="min-w-full divide-y divide-slate-200/80 dark:divide-slate-800 text-xs">
-                                <thead class="bg-slate-50 dark:bg-slate-800/70">
-                                    <tr>
-                                        <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
-                                        <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Tujuan</th>
-                                        <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Ringkasan Pesan</th>
-                                        <th class="px-4 py-2.5 text-center font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
-                                        <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Keterangan</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
-                                    <tr v-for="log in recentTestLogs" :key="log.id" class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600 dark:text-slate-300 tabular-nums">{{ log.sent_at || log.created_at || '-' }}</td>
-                                        <td class="px-4 py-2.5 whitespace-nowrap font-mono text-slate-700 dark:text-slate-200">{{ log.phone || '-' }}</td>
-                                        <td class="px-4 py-2.5 max-w-xs text-slate-600 dark:text-slate-300">
-                                            <span class="line-clamp-1">{{ log.message_excerpt }}</span>
-                                        </td>
-                                        <td class="px-4 py-2.5 text-center whitespace-nowrap">
-                                            <span
-                                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset"
-                                                :class="logStatusBadgeClass(log.status)"
-                                            >
-                                                {{ log.status_label }}
-                                            </span>
-                                        </td>
-                                        <td class="px-4 py-2.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                            <span v-if="log.error_message" class="text-rose-600 dark:text-rose-400">{{ log.error_message }}</span>
-                                            <span v-else-if="log.http_status" class="font-mono">HTTP {{ log.http_status }}</span>
-                                            <span v-else>&mdash;</span>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
-                </div>
-
-                <!-- TAB 4: Riwayat Pengiriman Notifikasi WhatsApp -->
                 <section
-                    v-show="activeTab === 'notif'"
+                    v-show="activeTab === 'uji'"
                     class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
                 >
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+                        <h3 class="text-base font-bold text-[#082558] dark:text-white">
+                            Uji Coba Kirim WhatsApp
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                            Simpan pengaturan terlebih dahulu sebelum mengirim pesan uji coba menggunakan konfigurasi GOWA yang tersimpan.
+                        </p>
+                    </div>
+
+                    <form class="p-6 space-y-4" @submit.prevent="submitTest">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <InputLabel for="test_phone" value="Nomor WhatsApp / ID Grup Tujuan (Opsional)" />
+                                <TextInput
+                                    id="test_phone"
+                                    v-model="testForm.test_phone"
+                                    :uppercase="false"
+                                    type="text"
+                                    class="mt-1 block w-full"
+                                    placeholder="Kosongkan untuk pakai nomor Admin Bidang pertama"
+                                />
+                                <InputError :message="testForm.errors.test_phone" class="mt-1" />
+                            </div>
+
+                            <div>
+                                <InputLabel for="test_message" value="Pesan Uji Coba" />
+                                <TextInput
+                                    id="test_message"
+                                    v-model="testForm.test_message"
+                                    :uppercase="false"
+                                    type="text"
+                                    class="mt-1 block w-full"
+                                />
+                                <InputError :message="testForm.errors.test_message" class="mt-1" />
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
+                            <PrimaryButton type="submit" :disabled="testForm.processing">
+                                Kirim Pesan Uji Coba
+                            </PrimaryButton>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- TAB 4: Riwayat Pengiriman (Semua Notifikasi WA & Link Aktivasi Mitra) -->
+                <div v-show="activeTab === 'riwayat'" class="space-y-4">
+                    <div class="inline-flex flex-wrap gap-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-1 shadow-sm">
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition"
+                            :class="historySubTab === 'notif'
+                                ? 'bg-[#082558] text-white dark:bg-blue-600 shadow-sm'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'"
+                            @click="historySubTab = 'notif'"
+                        >
+                            <span>Semua Notifikasi WA</span>
+                            <span
+                                class="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+                                :class="historySubTab === 'notif' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'"
+                            >
+                                {{ formatNumber(notificationStats.total) }}
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition"
+                            :class="historySubTab === 'aktivasi'
+                                ? 'bg-[#082558] text-white dark:bg-blue-600 shadow-sm'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'"
+                            @click="historySubTab = 'aktivasi'"
+                        >
+                            <span>Link Aktivasi Mitra</span>
+                            <span
+                                class="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+                                :class="historySubTab === 'aktivasi' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'"
+                            >
+                                {{ formatNumber(activationStats.total) }}
+                            </span>
+                        </button>
+                    </div>
+
+                    <!-- Sub-tab 1: Riwayat Pengiriman Notifikasi WhatsApp -->
+                    <section
+                        v-show="historySubTab === 'notif'"
+                        class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                    >
                     <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
                         <h3 class="text-base font-bold text-[#082558] dark:text-white">
                             Riwayat Pengiriman Notifikasi WhatsApp
@@ -1012,11 +987,11 @@ const submitTest = () => {
                     </div>
                 </section>
 
-                <!-- TAB 4: Riwayat Pengiriman Link Aktivasi -->
-                <section
-                    v-show="activeTab === 'riwayat'"
-                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
-                >
+                    <!-- Sub-tab 2: Riwayat Pengiriman Link Aktivasi -->
+                    <section
+                        v-show="historySubTab === 'aktivasi'"
+                        class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                    >
                     <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
                         <h3 class="text-base font-bold text-[#082558] dark:text-white">
                             Riwayat Pengiriman Link Aktivasi Mitra
@@ -1214,7 +1189,8 @@ const submitTest = () => {
                             </div>
                         </div>
                     </div>
-                </section>
+                    </section>
+                </div>
             </div>
         </div>
 

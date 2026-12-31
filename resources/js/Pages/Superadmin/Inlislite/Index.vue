@@ -61,7 +61,7 @@ const tabs = computed(() => [
     { id: 'reminder', label: 'Pratinjau & Reminder H-1' },
     { id: 'sirkulasi', label: 'Buku Terpinjam & Kembali' },
     { id: 'laporan', label: 'Laporan Harian' },
-    { id: 'riwayat', label: 'Riwayat Pengiriman', badge: filteredLogs.value.length },
+    { id: 'riwayat', label: 'Riwayat Pengiriman', badge: allHistoryLogs.length },
 ]);
 
 const tabButtonClass = (id) =>
@@ -299,9 +299,10 @@ const previewMessageHtml = computed(() => {
 const previewSummary = computed(() => {
     const items = previewData.value?.items ?? [];
     return {
-        ready: items.filter((i) => !i.already_sent && i.has_valid_phone).length,
+        ready: items.filter((i) => !i.already_sent && !i.already_failed && !i.already_attempted && i.has_valid_phone && !i.known_not_on_whatsapp).length,
         alreadySent: items.filter((i) => i.already_sent).length,
-        invalidPhone: items.filter((i) => !i.has_valid_phone).length,
+        alreadyFailed: items.filter((i) => i.already_failed || (!i.already_sent && i.known_not_on_whatsapp)).length,
+        invalidPhone: items.filter((i) => !i.has_valid_phone && !i.already_failed).length,
     };
 });
 
@@ -411,9 +412,10 @@ const returnPreviewHtml = computed(() => renderWhatsappBubbleHtml(form.inlislite
 const buildPreviewSummary = (data) => {
     const items = data?.items ?? [];
     return {
-        ready: items.filter((i) => !i.already_sent && i.has_valid_phone).length,
+        ready: items.filter((i) => !i.already_sent && !i.already_failed && !i.already_attempted && i.has_valid_phone && !i.known_not_on_whatsapp).length,
         alreadySent: items.filter((i) => i.already_sent).length,
-        invalidPhone: items.filter((i) => !i.has_valid_phone).length,
+        alreadyFailed: items.filter((i) => i.already_failed || (!i.already_sent && i.known_not_on_whatsapp)).length,
+        invalidPhone: items.filter((i) => !i.has_valid_phone && !i.already_failed).length,
     };
 };
 
@@ -490,6 +492,7 @@ const sendCirculationNow = (type) => {
 };
 
 const historyTypeFilter = ref('all'); // 'all' | 'due_reminder' | 'loan' | 'return' | 'daily_report'
+const historyStatusFilter = ref('all'); // 'all' | 'sent' | 'failed'
 const activeMessageModal = ref(null);
 
 const allHistoryLogs = computed(() => {
@@ -500,42 +503,32 @@ const allHistoryLogs = computed(() => {
     return combined.sort((a, b) => Number(b.timestamp_sort ?? 0) - Number(a.timestamp_sort ?? 0));
 });
 
-const dueReminderLogs = computed(() =>
-    (props.logs ?? [])
-        .filter((log) => (log.notification_type || 'due_reminder') === 'due_reminder')
-        .slice(0, 10),
-);
-
-const loanHistoryLogs = computed(() =>
-    (props.logs ?? [])
-        .filter((log) => log.notification_type === 'loan')
-        .slice(0, 10),
-);
-
-const returnHistoryLogs = computed(() =>
-    (props.logs ?? [])
-        .filter((log) => log.notification_type === 'return')
-        .slice(0, 10),
-);
-
-const dailyReportHistoryLogs = computed(() => (props.dailyReportLogs ?? []).slice(0, 10));
-
-const logCountStats = (list) => ({
-    sent: list.filter((l) => l.status === 'sent').length,
-    failed: list.filter((l) => l.status !== 'sent').length,
-});
-
-const openHistoryTab = (type) => {
-    historyTypeFilter.value = type;
-    activeTab.value = 'riwayat';
-};
-
-const filteredLogs = computed(() => {
+const logsByType = computed(() => {
     const all = allHistoryLogs.value;
     if (historyTypeFilter.value === 'all') {
         return all;
     }
     return all.filter((log) => (log.notification_type || 'due_reminder') === historyTypeFilter.value);
+});
+
+const historyStatusStats = computed(() => {
+    const list = logsByType.value;
+    return {
+        total: list.length,
+        sent: list.filter((l) => l.status === 'sent').length,
+        failed: list.filter((l) => l.status !== 'sent').length,
+    };
+});
+
+const filteredLogs = computed(() => {
+    const list = logsByType.value;
+    if (historyStatusFilter.value === 'all') {
+        return list;
+    }
+    if (historyStatusFilter.value === 'sent') {
+        return list.filter((l) => l.status === 'sent');
+    }
+    return list.filter((l) => l.status !== 'sent');
 });
 
 const historyTypeBadgeClass = (type) => {
@@ -1720,7 +1713,7 @@ const sendNow = () => {
 
                         <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
                             <input v-model="forceResend" type="checkbox" class="rounded border-slate-300 text-[#1352B8] focus:ring-[#1352B8]">
-                            <span>Kirim ulang meski anggota sudah pernah menerima reminder untuk tanggal ini</span>
+                            <span>Kirim ulang meski sudah pernah terkirim atau gagal (gunakan hati-hati agar akun WA aman)</span>
                         </label>
 
                         <div v-if="previewError" class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-3 text-xs text-rose-800 dark:text-rose-200">
@@ -1738,6 +1731,9 @@ const sendNow = () => {
                                     </span>
                                     <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
                                         Sudah terkirim: {{ previewSummary.alreadySent }}
+                                    </span>
+                                    <span v-if="previewSummary.alreadyFailed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
+                                        Gagal (tidak diulang): {{ previewSummary.alreadyFailed }}
                                     </span>
                                     <span v-if="previewSummary.invalidPhone > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
                                         HP tidak valid: {{ previewSummary.invalidPhone }}
@@ -1787,6 +1783,18 @@ const sendNow = () => {
                                                     Sudah Terkirim
                                                 </span>
                                                 <span
+                                                    v-else-if="item.already_failed"
+                                                    class="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
+                                                >
+                                                    Gagal (Cukup 1x)
+                                                </span>
+                                                <span
+                                                    v-else-if="item.known_not_on_whatsapp"
+                                                    class="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
+                                                >
+                                                    Tidak di WA (Dilewati)
+                                                </span>
+                                                <span
                                                     v-else-if="!item.has_valid_phone"
                                                     class="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
                                                 >
@@ -1804,84 +1812,6 @@ const sendNow = () => {
                                 </table>
                             </div>
                         </div>
-                    </div>
-                </section>
-
-                <!-- Riwayat Terkirim: Reminder H-1 -->
-                <section
-                    v-show="activeTab === 'reminder'"
-                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
-                >
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
-                        <div>
-                            <h3 class="text-sm font-bold text-[#082558] dark:text-white">
-                                Riwayat Terkirim Reminder H-1
-                            </h3>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                                10 pengiriman reminder jatuh tempo terakhir.
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                            <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
-                                Terkirim: {{ logCountStats(dueReminderLogs).sent }}
-                            </span>
-                            <span v-if="logCountStats(dueReminderLogs).failed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
-                                Gagal: {{ logCountStats(dueReminderLogs).failed }}
-                            </span>
-                            <button
-                                type="button"
-                                class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline ms-1"
-                                @click="openHistoryTab('due_reminder')"
-                            >
-                                Lihat Semua Riwayat &rarr;
-                            </button>
-                        </div>
-                    </div>
-
-                    <div v-if="dueReminderLogs.length === 0" class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                        Belum ada riwayat pengiriman Reminder H-1.
-                    </div>
-
-                    <div v-else class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                            <thead class="bg-slate-50 dark:bg-slate-800/70">
-                                <tr>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Anggota &amp; WA</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Buku</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                                <tr v-for="log in dueReminderLogs" :key="`rem-log-${log.id}`">
-                                    <td class="px-4 py-2.5 whitespace-nowrap align-top">
-                                        <div class="font-semibold text-slate-900 dark:text-white">{{ log.sent_at || log.created_at }}</div>
-                                        <div class="text-[11px] text-slate-500">Tempo: {{ log.due_date }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top">
-                                        <div class="font-bold text-slate-900 dark:text-white">{{ log.member_name }}</div>
-                                        <div class="font-mono text-[11px] text-slate-500">{{ log.member_no }} &bull; {{ log.phone || '-' }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top max-w-xs">
-                                        <div class="font-semibold text-slate-700 dark:text-slate-300">{{ log.books_count }} buku</div>
-                                        <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{{ log.books_summary }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top whitespace-nowrap">
-                                        <span
-                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                                            :class="log.status === 'sent'
-                                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                                                : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'"
-                                        >
-                                            {{ log.status === 'sent' ? 'Terkirim' : 'Gagal' }}
-                                        </span>
-                                        <div v-if="log.error_message" class="mt-1 text-[11px] text-rose-600 dark:text-rose-400 whitespace-normal max-w-[180px]">
-                                            {{ log.error_message }}
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
                     </div>
                 </section>
 
@@ -1922,7 +1852,7 @@ const sendNow = () => {
 
                         <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
                             <input v-model="forceLoanResend" type="checkbox" class="rounded border-slate-300 text-[#1352B8] focus:ring-[#1352B8]">
-                            <span>Kirim ulang meski item buku terpinjam sudah pernah dinotifikasi</span>
+                            <span>Kirim ulang meski sudah pernah terkirim atau gagal (gunakan hati-hati agar akun WA aman)</span>
                         </label>
 
                         <div v-if="loanPreviewError" class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-3 text-xs text-rose-800 dark:text-rose-200">
@@ -1935,6 +1865,7 @@ const sendNow = () => {
                                 <div v-if="loanPreviewData.items.length > 0" class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
                                     <span class="rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 px-2.5 py-0.5">Siap kirim: {{ loanPreviewSummary.ready }}</span>
                                     <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">Sudah terkirim: {{ loanPreviewSummary.alreadySent }}</span>
+                                    <span v-if="loanPreviewSummary.alreadyFailed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">Gagal (tidak diulang): {{ loanPreviewSummary.alreadyFailed }}</span>
                                     <span v-if="loanPreviewSummary.invalidPhone > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">HP tidak valid: {{ loanPreviewSummary.invalidPhone }}</span>
                                 </div>
                             </div>
@@ -1970,6 +1901,8 @@ const sendNow = () => {
                                             </td>
                                             <td class="px-4 py-3 align-top whitespace-nowrap">
                                                 <span v-if="item.already_sent" class="inline-flex rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">Sudah Terkirim</span>
+                                                <span v-else-if="item.already_failed" class="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">Gagal (Cukup 1x)</span>
+                                                <span v-else-if="item.known_not_on_whatsapp" class="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">Tidak di WA (Dilewati)</span>
                                                 <span v-else-if="!item.has_valid_phone" class="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">No. HP Tidak Valid</span>
                                                 <span v-else class="inline-flex rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Siap Dikirim ({{ item.unsent_books_count ?? item.books_count }} buku)</span>
                                             </td>
@@ -1978,84 +1911,6 @@ const sendNow = () => {
                                 </table>
                             </div>
                         </div>
-                    </div>
-                </section>
-
-                <!-- Riwayat Terkirim: Buku Terpinjam -->
-                <section
-                    v-show="activeTab === 'sirkulasi' && sirkulasiSubView === 'loan'"
-                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
-                >
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
-                        <div>
-                            <h3 class="text-sm font-bold text-[#082558] dark:text-white">
-                                Riwayat Terkirim Buku Terpinjam
-                            </h3>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                                10 pengiriman notifikasi buku terpinjam terakhir.
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                            <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
-                                Terkirim: {{ logCountStats(loanHistoryLogs).sent }}
-                            </span>
-                            <span v-if="logCountStats(loanHistoryLogs).failed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
-                                Gagal: {{ logCountStats(loanHistoryLogs).failed }}
-                            </span>
-                            <button
-                                type="button"
-                                class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline ms-1"
-                                @click="openHistoryTab('loan')"
-                            >
-                                Lihat Semua Riwayat &rarr;
-                            </button>
-                        </div>
-                    </div>
-
-                    <div v-if="loanHistoryLogs.length === 0" class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                        Belum ada riwayat pengiriman notifikasi Buku Terpinjam.
-                    </div>
-
-                    <div v-else class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                            <thead class="bg-slate-50 dark:bg-slate-800/70">
-                                <tr>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Anggota &amp; WA</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Buku</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                                <tr v-for="log in loanHistoryLogs" :key="`loan-log-${log.id}`">
-                                    <td class="px-4 py-2.5 whitespace-nowrap align-top">
-                                        <div class="font-semibold text-slate-900 dark:text-white">{{ log.sent_at || log.created_at }}</div>
-                                        <div class="text-[11px] text-slate-500">Transaksi: {{ log.due_date }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top">
-                                        <div class="font-bold text-slate-900 dark:text-white">{{ log.member_name }}</div>
-                                        <div class="font-mono text-[11px] text-slate-500">{{ log.member_no }} &bull; {{ log.phone || '-' }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top max-w-xs">
-                                        <div class="font-semibold text-slate-700 dark:text-slate-300">{{ log.books_count }} buku</div>
-                                        <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{{ log.books_summary }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top whitespace-nowrap">
-                                        <span
-                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                                            :class="log.status === 'sent'
-                                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                                                : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'"
-                                        >
-                                            {{ log.status === 'sent' ? 'Terkirim' : 'Gagal' }}
-                                        </span>
-                                        <div v-if="log.error_message" class="mt-1 text-[11px] text-rose-600 dark:text-rose-400 whitespace-normal max-w-[180px]">
-                                            {{ log.error_message }}
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
                     </div>
                 </section>
 
@@ -2096,7 +1951,7 @@ const sendNow = () => {
 
                         <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
                             <input v-model="forceReturnResend" type="checkbox" class="rounded border-slate-300 text-[#1352B8] focus:ring-[#1352B8]">
-                            <span>Kirim ulang meski item buku kembali sudah pernah dinotifikasi</span>
+                            <span>Kirim ulang meski sudah pernah terkirim atau gagal (gunakan hati-hati agar akun WA aman)</span>
                         </label>
 
                         <div v-if="returnPreviewError" class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-3 text-xs text-rose-800 dark:text-rose-200">
@@ -2109,6 +1964,7 @@ const sendNow = () => {
                                 <div v-if="returnPreviewData.items.length > 0" class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
                                     <span class="rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 px-2.5 py-0.5">Siap kirim: {{ returnPreviewSummary.ready }}</span>
                                     <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">Sudah terkirim: {{ returnPreviewSummary.alreadySent }}</span>
+                                    <span v-if="returnPreviewSummary.alreadyFailed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">Gagal (tidak diulang): {{ returnPreviewSummary.alreadyFailed }}</span>
                                     <span v-if="returnPreviewSummary.invalidPhone > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">HP tidak valid: {{ returnPreviewSummary.invalidPhone }}</span>
                                 </div>
                             </div>
@@ -2144,6 +2000,8 @@ const sendNow = () => {
                                             </td>
                                             <td class="px-4 py-3 align-top whitespace-nowrap">
                                                 <span v-if="item.already_sent" class="inline-flex rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">Sudah Terkirim</span>
+                                                <span v-else-if="item.already_failed" class="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">Gagal (Cukup 1x)</span>
+                                                <span v-else-if="item.known_not_on_whatsapp" class="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">Tidak di WA (Dilewati)</span>
                                                 <span v-else-if="!item.has_valid_phone" class="inline-flex rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">No. HP Tidak Valid</span>
                                                 <span v-else class="inline-flex rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Siap Dikirim ({{ item.unsent_books_count ?? item.books_count }} buku)</span>
                                             </td>
@@ -2155,201 +2013,64 @@ const sendNow = () => {
                     </div>
                 </section>
 
-                <!-- Riwayat Terkirim: Buku Kembali -->
-                <section
-                    v-show="activeTab === 'sirkulasi' && sirkulasiSubView === 'return'"
-                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
-                >
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
-                        <div>
-                            <h3 class="text-sm font-bold text-[#082558] dark:text-white">
-                                Riwayat Terkirim Buku Kembali
-                            </h3>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                                10 pengiriman notifikasi buku kembali terakhir.
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                            <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
-                                Terkirim: {{ logCountStats(returnHistoryLogs).sent }}
-                            </span>
-                            <span v-if="logCountStats(returnHistoryLogs).failed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
-                                Gagal: {{ logCountStats(returnHistoryLogs).failed }}
-                            </span>
-                            <button
-                                type="button"
-                                class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline ms-1"
-                                @click="openHistoryTab('return')"
-                            >
-                                Lihat Semua Riwayat &rarr;
-                            </button>
-                        </div>
-                    </div>
-
-                    <div v-if="returnHistoryLogs.length === 0" class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                        Belum ada riwayat pengiriman notifikasi Buku Kembali.
-                    </div>
-
-                    <div v-else class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                            <thead class="bg-slate-50 dark:bg-slate-800/70">
-                                <tr>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Anggota &amp; WA</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Buku</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                                <tr v-for="log in returnHistoryLogs" :key="`return-log-${log.id}`">
-                                    <td class="px-4 py-2.5 whitespace-nowrap align-top">
-                                        <div class="font-semibold text-slate-900 dark:text-white">{{ log.sent_at || log.created_at }}</div>
-                                        <div class="text-[11px] text-slate-500">Transaksi: {{ log.due_date }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top">
-                                        <div class="font-bold text-slate-900 dark:text-white">{{ log.member_name }}</div>
-                                        <div class="font-mono text-[11px] text-slate-500">{{ log.member_no }} &bull; {{ log.phone || '-' }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top max-w-xs">
-                                        <div class="font-semibold text-slate-700 dark:text-slate-300">{{ log.books_count }} buku</div>
-                                        <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{{ log.books_summary }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top whitespace-nowrap">
-                                        <span
-                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                                            :class="log.status === 'sent'
-                                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                                                : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'"
-                                        >
-                                            {{ log.status === 'sent' ? 'Terkirim' : 'Gagal' }}
-                                        </span>
-                                        <div v-if="log.error_message" class="mt-1 text-[11px] text-rose-600 dark:text-rose-400 whitespace-normal max-w-[180px]">
-                                            {{ log.error_message }}
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <!-- Riwayat Terkirim: Laporan Harian -->
-                <section
-                    v-show="activeTab === 'laporan'"
-                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
-                >
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
-                        <div>
-                            <h3 class="text-sm font-bold text-[#082558] dark:text-white">
-                                Riwayat Terkirim Laporan Harian
-                            </h3>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                                10 pengiriman laporan harian terakhir ke Admin Bidang.
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                            <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
-                                Terkirim: {{ logCountStats(dailyReportHistoryLogs).sent }}
-                            </span>
-                            <span v-if="logCountStats(dailyReportHistoryLogs).failed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
-                                Gagal: {{ logCountStats(dailyReportHistoryLogs).failed }}
-                            </span>
-                            <button
-                                type="button"
-                                class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline ms-1"
-                                @click="openHistoryTab('daily_report')"
-                            >
-                                Lihat Semua Riwayat &rarr;
-                            </button>
-                        </div>
-                    </div>
-
-                    <div v-if="dailyReportHistoryLogs.length === 0" class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                        Belum ada riwayat pengiriman Laporan Harian.
-                    </div>
-
-                    <div v-else class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                            <thead class="bg-slate-50 dark:bg-slate-800/70">
-                                <tr>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Penerima &amp; WA</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Ringkasan Laporan</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                                <tr v-for="log in dailyReportHistoryLogs" :key="`inline-${log.id}`">
-                                    <td class="px-4 py-2.5 whitespace-nowrap align-top">
-                                        <div class="font-semibold text-slate-900 dark:text-white">{{ log.sent_at || log.created_at }}</div>
-                                        <div class="text-[11px] text-slate-400">{{ log.triggered_by_name }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top">
-                                        <div class="font-bold text-slate-900 dark:text-white">{{ log.recipient_name || 'Admin Bidang' }}</div>
-                                        <div class="font-mono text-[11px] text-slate-500">{{ log.phone || '-' }}</div>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top max-w-xs">
-                                        <div class="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">{{ log.message_excerpt }}</div>
-                                        <button
-                                            type="button"
-                                            class="mt-1 text-[11px] font-semibold text-[#1352B8] dark:text-blue-400 hover:underline"
-                                            @click="activeMessageModal = log"
-                                        >
-                                            Lihat pesan
-                                        </button>
-                                    </td>
-                                    <td class="px-4 py-2.5 align-top whitespace-nowrap">
-                                        <span
-                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                                            :class="log.status === 'sent'
-                                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                                                : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'"
-                                        >
-                                            {{ log.status === 'sent' ? 'Terkirim' : 'Gagal' }}
-                                        </span>
-                                        <div v-if="log.error_message" class="mt-1 text-[11px] text-rose-600 dark:text-rose-400 whitespace-normal max-w-[180px]">
-                                            {{ log.error_message }}
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
                 <!-- TAB 7: Riwayat Pengiriman Terbaru -->
                 <section
                     v-show="activeTab === 'riwayat'"
                     class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
                 >
-                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/40">
-                        <div>
-                            <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                                Riwayat Pengiriman Notifikasi Terbaru
-                            </h3>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">
-                                Menampilkan log pengiriman reminder H-1, buku terpinjam, buku kembali, dan laporan harian terakhir.
-                            </p>
-                        </div>
-                        <div class="inline-flex flex-wrap gap-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 p-1">
-                            <button
-                                v-for="opt in [
-                                    { value: 'all', label: 'Semua' },
-                                    { value: 'due_reminder', label: 'Reminder H-1' },
-                                    { value: 'loan', label: 'Buku Terpinjam' },
-                                    { value: 'return', label: 'Buku Kembali' },
-                                    { value: 'daily_report', label: 'Laporan Harian' },
-                                ]"
-                                :key="opt.value"
-                                type="button"
-                                class="rounded-lg px-2.5 py-1 text-[11px] font-bold transition"
-                                :class="historyTypeFilter === opt.value
-                                    ? 'bg-[#082558] text-white dark:bg-blue-600 shadow-sm'
-                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
-                                @click="historyTypeFilter = opt.value"
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 space-y-3 bg-slate-50/70 dark:bg-slate-800/40">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-base font-bold text-[#082558] dark:text-white">
+                                    Riwayat Pengiriman Notifikasi Terbaru
+                                </h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">
+                                    Seluruh riwayat pengiriman reminder H-1, buku terpinjam, buku kembali, dan laporan harian (status Terkirim maupun Gagal).
+                                </p>
+                            </div>
+                            <select
+                                v-model="historyStatusFilter"
+                                class="rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:border-[#1352B8] focus:ring-[#1352B8] py-1.5"
                             >
-                                {{ opt.label }}
-                            </button>
+                                <option value="all">Semua Status (Terkirim &amp; Gagal)</option>
+                                <option value="sent">Hanya Terkirim</option>
+                                <option value="failed">Hanya Gagal</option>
+                            </select>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="inline-flex flex-wrap gap-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 p-1">
+                                <button
+                                    v-for="opt in [
+                                        { value: 'all', label: 'Semua' },
+                                        { value: 'due_reminder', label: 'Reminder H-1' },
+                                        { value: 'loan', label: 'Buku Terpinjam' },
+                                        { value: 'return', label: 'Buku Kembali' },
+                                        { value: 'daily_report', label: 'Laporan Harian' },
+                                    ]"
+                                    :key="opt.value"
+                                    type="button"
+                                    class="rounded-lg px-2.5 py-1 text-[11px] font-bold transition"
+                                    :class="historyTypeFilter === opt.value
+                                        ? 'bg-[#082558] text-white dark:bg-blue-600 shadow-sm'
+                                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
+                                    @click="historyTypeFilter = opt.value"
+                                >
+                                    {{ opt.label }}
+                                </button>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                                <span class="rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-2.5 py-1 tabular-nums">
+                                    Total: {{ historyStatusStats.total }}
+                                </span>
+                                <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 tabular-nums">
+                                    Terkirim: {{ historyStatusStats.sent }}
+                                </span>
+                                <span class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-1 tabular-nums">
+                                    Gagal: {{ historyStatusStats.failed }}
+                                </span>
+                            </div>
                         </div>
                     </div>
 

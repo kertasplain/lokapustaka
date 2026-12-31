@@ -10,6 +10,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class InlisliteLibrarySyncService
 {
@@ -468,6 +469,24 @@ class InlisliteLibrarySyncService
                 'failed' => 0,
                 'message' => "Laporan harian {$dateStr} sudah pernah dikirim ke Admin Bidang.",
             ];
+        }
+
+        if (! $force && Schema::hasTable('gowa_notification_logs')) {
+            $alreadyAttemptedToday = GowaNotificationLog::query()
+                ->where('notification_type', GowaNotificationLog::TYPE_DAILY_REPORT)
+                ->where('recipient_name', 'Admin Bidang (Laporan '.$dateStr.')')
+                ->exists();
+
+            if ($alreadyAttemptedToday) {
+                return [
+                    'ok' => true,
+                    'skipped' => true,
+                    'date' => $dateStr,
+                    'sent' => 0,
+                    'failed' => 0,
+                    'message' => "Laporan harian {$dateStr} sudah pernah dicoba dikirim hari ini (tidak diulang otomatis).",
+                ];
+            }
         }
 
         if ($gowaConfig['base_url'] === '') {

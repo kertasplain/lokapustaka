@@ -534,7 +534,7 @@ test('all gowa notifications are logged with status, type, filterable in setting
     expect($failedLog->error_message)->toBe('Nomor tidak ada di Whatsapp');
     expect($failedLog->http_status)->toBe(400);
 
-    // Halaman GOWA menampilkan notificationStats, notificationLogs, recentTestLogs
+    // Halaman GOWA menampilkan notificationStats dan notificationLogs (termasuk terkirim & gagal)
     $this->actingAs($superadmin, 'sanctum')
         ->get(route('superadmin.gowa.edit'))
         ->assertOk()
@@ -544,9 +544,34 @@ test('all gowa notifications are logged with status, type, filterable in setting
             ->where('notificationStats.sent', 3)
             ->where('notificationStats.failed', 1)
             ->has('notificationLogs.data', 4)
-            ->has('recentTestLogs', 1)
-            ->where('recentTestLogs.0.notification_type', GowaNotificationLog::TYPE_TEST)
-            ->where('recentTestLogs.0.phone', '6281211112222')
+            ->missing('recentTestLogs')
+        );
+
+    // Filter notif_type = test menampilkan riwayat uji coba
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('superadmin.gowa.edit', [
+            'tab' => 'notif',
+            'notif_type' => GowaNotificationLog::TYPE_TEST,
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('notificationLogs.data', 1)
+            ->where('notificationLogs.data.0.notification_type', GowaNotificationLog::TYPE_TEST)
+            ->where('notificationLogs.data.0.phone', '6281211112222')
+            ->where('notificationLogs.data.0.status', GowaNotificationLog::STATUS_SENT)
+        );
+
+    // Filter notif_status = failed menampilkan pengiriman gagal beserta ringkasan error
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('superadmin.gowa.edit', [
+            'tab' => 'notif',
+            'notif_status' => GowaNotificationLog::STATUS_FAILED,
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('notificationLogs.data', 1)
+            ->where('notificationLogs.data.0.status', GowaNotificationLog::STATUS_FAILED)
+            ->where('notificationLogs.data.0.error_message', 'Nomor tidak ada di Whatsapp')
         );
 
     // Filter notif_type, notif_status, notif_search bekerja akurat
