@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\GowaNotificationLog;
 use App\Models\InlisliteReminderLog;
 use App\Models\KunjunganBulanan;
 use App\Models\Perpustakaan;
@@ -697,6 +698,22 @@ test('daily report at 15:30 wib sends today visits loans and registrations to ad
     // 3. Dipanggil lagi pukul 15:30 WIB pada tanggal yang sama -> idempoten (tidak kirim ganda)
     $this->artisan('inlislite:send-daily-report', ['--scheduled' => true])->assertSuccessful();
     Http::assertSentCount(2);
+
+    // 4. Tercatat di gowa_notification_logs & tampil di dailyReportLogs tanpa mengganggu prop logs
+    $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
+    expect(GowaNotificationLog::where('notification_type', GowaNotificationLog::TYPE_DAILY_REPORT)->count())->toBe(2);
+
+    $this->flushSession();
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('superadmin.inlislite.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('logs', 0)
+            ->has('dailyReportLogs', 2)
+            ->where('dailyReportLogs.0.notification_type', GowaNotificationLog::TYPE_DAILY_REPORT)
+            ->where('dailyReportLogs.0.type_label', 'Laporan Harian')
+            ->where('dailyReportLogs.0.status', GowaNotificationLog::STATUS_SENT)
+        );
 
     Carbon::setTestNow();
 });

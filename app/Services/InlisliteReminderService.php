@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\GowaNotificationLog;
 use App\Models\InlisliteReminderLog;
 use App\Models\User;
 use Carbon\Carbon;
@@ -426,7 +427,14 @@ class InlisliteReminderService
             }
 
             $message = $this->formatReminderMessage($group, $fetch['due_date']);
-            $sendResult = $this->gowaNotifier->sendMessage($group['normalized_phone'], $message);
+            $sendResult = $this->gowaNotifier->sendMessage($group['normalized_phone'], $message, [
+                'notification_type' => GowaNotificationLog::TYPE_DUE_REMINDER,
+                'recipient_name' => $group['member_name'].' ('.$group['member_no'].')',
+                'triggered_by' => $triggeredBy?->id,
+                'trigger_source' => $triggeredBy
+                    ? GowaNotificationLog::SOURCE_MANUAL
+                    : GowaNotificationLog::SOURCE_SCHEDULED,
+            ]);
             $hasDispatched = true;
 
             if ($sendResult['ok']) {
@@ -919,7 +927,16 @@ class InlisliteReminderService
             }
 
             $message = $this->formatCirculationMessage($type, $payloadGroup, $fetch['event_date']);
-            $sendResult = $this->gowaNotifier->sendMessage($group['normalized_phone'], $message);
+            $sendResult = $this->gowaNotifier->sendMessage($group['normalized_phone'], $message, [
+                'notification_type' => $type === InlisliteReminderLog::TYPE_RETURN
+                    ? GowaNotificationLog::TYPE_RETURN
+                    : GowaNotificationLog::TYPE_LOAN,
+                'recipient_name' => $group['member_name'].' ('.$group['member_no'].')',
+                'triggered_by' => $triggeredBy?->id,
+                'trigger_source' => $triggeredBy
+                    ? GowaNotificationLog::SOURCE_MANUAL
+                    : GowaNotificationLog::SOURCE_SCHEDULED,
+            ]);
             $hasDispatched = true;
 
             if ($sendResult['ok']) {

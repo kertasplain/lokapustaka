@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\UserRole;
+use App\Models\GowaNotificationLog;
 use App\Models\KunjunganBulanan;
 use App\Models\Perpustakaan;
 use App\Models\User;
@@ -451,7 +452,7 @@ class InlisliteLibrarySyncService
     /**
      * @return array{ok: bool, skipped: bool, date: string, sent: int, failed: int, message: string}
      */
-    public function sendDailyReportToAdminBidang(?Carbon $date = null, bool $force = false): array
+    public function sendDailyReportToAdminBidang(?Carbon $date = null, bool $force = false, ?User $triggeredBy = null): array
     {
         $config = $this->settings->config();
         $gowaConfig = $this->gowaSettings->config();
@@ -511,7 +512,14 @@ class InlisliteLibrarySyncService
         $failed = 0;
 
         foreach ($recipients as $recipient) {
-            $res = $this->gowaNotifier->sendMessage($recipient, $message);
+            $res = $this->gowaNotifier->sendMessage($recipient, $message, [
+                'notification_type' => GowaNotificationLog::TYPE_DAILY_REPORT,
+                'recipient_name' => 'Admin Bidang (Laporan '.$dateStr.')',
+                'triggered_by' => $triggeredBy?->id,
+                'trigger_source' => $triggeredBy
+                    ? GowaNotificationLog::SOURCE_MANUAL
+                    : GowaNotificationLog::SOURCE_SCHEDULED,
+            ]);
 
             if ($res['ok']) {
                 $sent++;

@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\GowaNotificationLog;
 use App\Models\InlisliteInvalidWhatsappMember;
+use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Sleep;
 
@@ -169,6 +171,7 @@ class InvalidWhatsappMemberService
     public function notifyAdminBidang(
         bool $onlyUnnotified = false,
         ?InlisliteInvalidWhatsappMember $singleMember = null,
+        ?User $triggeredBy = null,
     ): array {
         if ($singleMember !== null) {
             $members = collect([$singleMember]);
@@ -230,7 +233,14 @@ class InvalidWhatsappMemberService
                 Sleep::for(GowaNotificationService::INTER_RECIPIENT_DELAY_SECONDS)->seconds();
             }
 
-            $result = $this->gowaNotifier->sendMessage($recipient, $message);
+            $result = $this->gowaNotifier->sendMessage($recipient, $message, [
+                'notification_type' => GowaNotificationLog::TYPE_INVALID_WHATSAPP,
+                'recipient_name' => 'Admin Bidang ('.$members->count().' pemustaka)',
+                'triggered_by' => $triggeredBy?->id,
+                'trigger_source' => $triggeredBy
+                    ? GowaNotificationLog::SOURCE_MANUAL
+                    : GowaNotificationLog::SOURCE_SCHEDULED,
+            ]);
             $lastRecipient = $recipient;
 
             if ($result['ok']) {

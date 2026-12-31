@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Superadmin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Superadmin\TestGowaNotificationRequest;
 use App\Http\Requests\Superadmin\UpdateGowaSettingsRequest;
+use App\Models\GowaNotificationLog;
 use App\Models\MitraActivationLog;
 use App\Models\User;
 use App\Services\GowaNotificationService;
@@ -13,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,6 +30,93 @@ class GowaSettingController extends Controller
         $logSearch = trim((string) $request->query('log_search', ''));
         $logStatus = trim((string) $request->query('log_status', ''));
         $tab = trim((string) $request->query('tab', ''));
+
+        $notifSearch = trim((string) $request->query('notif_search', ''));
+        $notifType = trim((string) $request->query('notif_type', ''));
+        $notifStatus = trim((string) $request->query('notif_status', ''));
+
+        $notificationStats = [
+            'total' => 0,
+            'sent' => 0,
+            'failed' => 0,
+        ];
+
+        $notificationLogs = [
+            'data' => [],
+            'links' => [],
+            'from' => null,
+            'to' => null,
+            'total' => 0,
+        ];
+
+        $recentTestLogs = [];
+
+        if (Schema::hasTable('gowa_notification_logs')) {
+            $notificationStats = [
+                'total' => GowaNotificationLog::query()->count(),
+                'sent' => GowaNotificationLog::query()->where('status', GowaNotificationLog::STATUS_SENT)->count(),
+                'failed' => GowaNotificationLog::query()->where('status', GowaNotificationLog::STATUS_FAILED)->count(),
+            ];
+
+            $notifQuery = GowaNotificationLog::query()
+                ->with('triggeredBy:id,name')
+                ->latest('id');
+
+            if ($notifSearch !== '') {
+                $searchLower = '%'.mb_strtolower($notifSearch, 'UTF-8').'%';
+                $notifQuery->where(function ($subQuery) use ($searchLower): void {
+                    $subQuery->whereRaw("LOWER(COALESCE(recipient_name, '')) LIKE ?", [$searchLower])
+                        ->orWhere('phone', 'like', $searchLower)
+                        ->orWhereRaw('LOWER(message) LIKE ?', [$searchLower]);
+                });
+            }
+
+            $validTypes = array_column(GowaNotificationLog::typeOptions(), 'value');
+            if ($notifType !== '' && in_array($notifType, $validTypes, true)) {
+                $notifQuery->where('notification_type', $notifType);
+            }
+
+            if (in_array($notifStatus, [
+                GowaNotificationLog::STATUS_SENT,
+                GowaNotificationLog::STATUS_FAILED,
+            ], true)) {
+                $notifQuery->where('status', $notifStatus);
+            }
+
+            $formatNotificationLog = fn (GowaNotificationLog $log): array => [
+                'id' => $log->id,
+                'notification_type' => $log->notification_type,
+                'type_label' => $log->typeLabel(),
+                'recipient_name' => $log->recipient_name,
+                'phone' => $log->phone,
+                'message' => $log->message,
+                'message_excerpt' => Str::limit(trim((string) preg_replace('/\s+/', ' ', $log->message)), 110),
+                'status' => $log->status,
+                'status_label' => $log->statusLabel(),
+                'http_status' => $log->http_status,
+                'error_message' => $log->error_message,
+                'triggered_by_name' => $log->triggeredBy?->name ?? $log->sourceLabel(),
+                'source_label' => $log->sourceLabel(),
+                'sent_at' => $log->sent_at?->format('d M Y H:i'),
+                'created_at' => $log->created_at?->format('d M Y H:i'),
+            ];
+
+            $notificationLogs = $notifQuery
+                ->paginate(15, ['*'], 'notif_page')
+                ->withQueryString()
+                ->through($formatNotificationLog)
+                ->toArray();
+
+            $recentTestLogs = GowaNotificationLog::query()
+                ->with('triggeredBy:id,name')
+                ->where('notification_type', GowaNotificationLog::TYPE_TEST)
+                ->latest('id')
+                ->limit(5)
+                ->get()
+                ->map($formatNotificationLog)
+                ->values()
+                ->all();
+        }
 
         $activationStats = [
             'total' => 0,
@@ -106,6 +195,15 @@ class GowaSettingController extends Controller
                 'status' => $logStatus,
                 'tab' => $tab,
             ],
+            'notificationLogs' => $notificationLogs,
+            'notificationStats' => $notificationStats,
+            'notificationTypeOptions' => GowaNotificationLog::typeOptions(),
+            'notifFilters' => [
+                'search' => $notifSearch,
+                'type' => $notifType,
+                'status' => $notifStatus,
+            ],
+            'recentTestLogs' => $recentTestLogs,
         ]);
     }
 
@@ -137,7 +235,12 @@ class GowaSettingController extends Controller
             $message = 'Uji coba notifikasi GOWA dari SITEMO NPP DISPUSPA Kabupaten Magelang berhasil.';
         }
 
-        $result = $this->gowaNotifier->sendMessage($target, $message);
+        $result = $this->gowaNotifier->sendMessage($target, $message, [
+            'notification_type' => GowaNotificationLog::TYPE_TEST,
+            'recipient_name' => 'Penerima Uji Coba',
+            'triggered_by' => $request->user()?->id,
+            'trigger_source' => GowaNotificationLog::SOURCE_MANUAL,
+        ]);
 
         if ($result['ok']) {
             return redirect()->route('superadmin.gowa.edit')

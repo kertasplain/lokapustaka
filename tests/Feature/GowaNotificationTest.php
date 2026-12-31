@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\GowaNotificationLog;
 use App\Models\Perpustakaan;
 use App\Models\PerpustakaanClaimRequest;
 use App\Models\SiteSetting;
@@ -484,4 +485,82 @@ test('gowa http 400 response is summarized as nomor tidak ada di whatsapp', func
         'status' => 400,
         'error' => 'Nomor tidak ada di Whatsapp',
     ]);
+});
+
+test('all gowa notifications are logged with status, type, filterable in settings page, and recent test logs exposed', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+    $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
+    $mitra = User::where('email', 'mitra@sitemo.test')->firstOrFail();
+
+    configureGowaEnabled();
+
+    Http::fake([
+        'http://gowa.internal:3000/send/message' => Http::sequence()
+            ->push(['code' => 'SUCCESS', 'message' => 'ok'], 200)
+            ->push(['code' => 'SUCCESS', 'message' => 'ok'], 200)
+            ->push(['code' => 'SUCCESS', 'message' => 'ok'], 200)
+            ->push(['message' => 'recipient is not on WhatsApp: 6285786326451'], 400),
+    ]);
+
+    // 1. Uji coba kirim via controller
+    $this->actingAs($superadmin, 'sanctum')
+        ->post(route('superadmin.gowa.test'), [
+            'test_phone' => '0812-1111-2222',
+            'test_message' => 'Pesan uji coba riwayat',
+        ])
+        ->assertRedirect(route('superadmin.gowa.edit'))
+        ->assertSessionHas('success');
+
+    // 2. Klaim perpustakaan baru -> 2 penerima Admin Bidang
+    $perpus = Perpustakaan::factory()->create(['nama' => 'Perpus Riwayat Test']);
+    $claim = PerpustakaanClaimRequest::create([
+        'user_id' => $mitra->id,
+        'perpustakaan_id' => $perpus->id,
+        'status' => 'pending',
+    ]);
+    app(GowaNotificationService::class)->notifyAdminBidangNewClaim($claim);
+
+    // 3. Pengiriman gagal HTTP 400 -> diringkas menjadi "Nomor tidak ada di Whatsapp"
+    app(GowaNotificationService::class)->sendMessage('6285786326451', 'Pesan gagal cek log', [
+        'notification_type' => GowaNotificationLog::TYPE_GENERAL,
+        'recipient_name' => 'Nomor Uji Gagal',
+    ]);
+
+    expect(GowaNotificationLog::count())->toBe(4);
+    expect(GowaNotificationLog::where('status', GowaNotificationLog::STATUS_SENT)->count())->toBe(3);
+    expect(GowaNotificationLog::where('status', GowaNotificationLog::STATUS_FAILED)->count())->toBe(1);
+
+    $failedLog = GowaNotificationLog::where('status', GowaNotificationLog::STATUS_FAILED)->firstOrFail();
+    expect($failedLog->error_message)->toBe('Nomor tidak ada di Whatsapp');
+    expect($failedLog->http_status)->toBe(400);
+
+    // Halaman GOWA menampilkan notificationStats, notificationLogs, recentTestLogs
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('superadmin.gowa.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Superadmin/Gowa/Index')
+            ->where('notificationStats.total', 4)
+            ->where('notificationStats.sent', 3)
+            ->where('notificationStats.failed', 1)
+            ->has('notificationLogs.data', 4)
+            ->has('recentTestLogs', 1)
+            ->where('recentTestLogs.0.notification_type', GowaNotificationLog::TYPE_TEST)
+            ->where('recentTestLogs.0.phone', '6281211112222')
+        );
+
+    // Filter notif_type, notif_status, notif_search bekerja akurat
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('superadmin.gowa.edit', [
+            'tab' => 'notif',
+            'notif_type' => GowaNotificationLog::TYPE_CLAIM_NEW,
+            'notif_status' => GowaNotificationLog::STATUS_SENT,
+            'notif_search' => 'Perpus Riwayat',
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('notificationLogs.data', 2)
+            ->where('notificationLogs.data.0.notification_type', GowaNotificationLog::TYPE_CLAIM_NEW)
+            ->where('notificationLogs.data.0.type_label', 'Klaim Perpustakaan')
+        );
 });

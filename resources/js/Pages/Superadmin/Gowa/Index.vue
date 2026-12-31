@@ -26,13 +26,38 @@ const props = defineProps({
         type: Object,
         default: () => ({ search: '', status: '', tab: '' }),
     },
+    notificationLogs: {
+        type: Object,
+        default: () => ({ data: [], links: [], from: null, to: null, total: 0 }),
+    },
+    notificationStats: {
+        type: Object,
+        default: () => ({ total: 0, sent: 0, failed: 0 }),
+    },
+    notificationTypeOptions: {
+        type: Array,
+        default: () => [],
+    },
+    notifFilters: {
+        type: Object,
+        default: () => ({ search: '', type: '', status: '' }),
+    },
+    recentTestLogs: {
+        type: Array,
+        default: () => [],
+    },
 });
 
-const initialTab = props.logFilters?.tab === 'riwayat'
-    || props.logFilters?.search
-    || props.logFilters?.status
-    ? 'riwayat'
-    : 'koneksi';
+const initialTab = props.logFilters?.tab === 'notif'
+    || props.notifFilters?.search
+    || props.notifFilters?.type
+    || props.notifFilters?.status
+    ? 'notif'
+    : (props.logFilters?.tab === 'riwayat'
+        || props.logFilters?.search
+        || props.logFilters?.status
+        ? 'riwayat'
+        : 'koneksi');
 
 const activeTab = ref(initialTab);
 
@@ -40,6 +65,7 @@ const tabs = computed(() => [
     { id: 'koneksi', label: 'Koneksi & Akun WA' },
     { id: 'penerima', label: 'Penerima & Template' },
     { id: 'uji', label: 'Uji Coba Kirim' },
+    { id: 'notif', label: 'Riwayat Pengiriman Notif', count: Number(props.notificationStats?.total ?? 0) },
     { id: 'riwayat', label: 'Riwayat Link Aktivasi', count: Number(props.activationStats?.total ?? 0) },
 ]);
 
@@ -47,13 +73,74 @@ const logSearch = ref(props.logFilters?.search ?? '');
 const logStatus = ref(props.logFilters?.status ?? '');
 const resendingUserId = ref(null);
 
+const notifSearch = ref(props.notifFilters?.search ?? '');
+const notifType = ref(props.notifFilters?.type ?? '');
+const notifStatus = ref(props.notifFilters?.status ?? '');
+const selectedNotifModal = ref(null);
+
 watch(() => props.logFilters, (val) => {
     logSearch.value = val?.search ?? '';
     logStatus.value = val?.status ?? '';
     if (val?.tab === 'riwayat') {
         activeTab.value = 'riwayat';
+    } else if (val?.tab === 'notif') {
+        activeTab.value = 'notif';
     }
 });
+
+watch(() => props.notifFilters, (val) => {
+    notifSearch.value = val?.search ?? '';
+    notifType.value = val?.type ?? '';
+    notifStatus.value = val?.status ?? '';
+});
+
+const applyNotifFilters = () => {
+    router.get(
+        route('superadmin.gowa.edit'),
+        {
+            tab: 'notif',
+            notif_search: notifSearch.value || undefined,
+            notif_type: notifType.value || undefined,
+            notif_status: notifStatus.value || undefined,
+        },
+        {
+            preserveScroll: true,
+            preserveState: true,
+        },
+    );
+};
+
+const resetNotifFilters = () => {
+    notifSearch.value = '';
+    notifType.value = '';
+    notifStatus.value = '';
+    applyNotifFilters();
+};
+
+const notifTypeBadgeClass = (type) => {
+    switch (type) {
+        case 'mitra_activation':
+            return 'bg-teal-50 text-teal-700 ring-teal-600/20 dark:bg-teal-950/60 dark:text-teal-300';
+        case 'claim_new':
+            return 'bg-cyan-50 text-cyan-700 ring-cyan-600/20 dark:bg-cyan-950/60 dark:text-cyan-300';
+        case 'due_reminder':
+            return 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300';
+        case 'loan':
+            return 'bg-blue-50 text-[#1352B8] ring-blue-600/20 dark:bg-blue-950/60 dark:text-blue-300';
+        case 'return':
+            return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300';
+        case 'daily_report':
+            return 'bg-indigo-50 text-indigo-700 ring-indigo-600/20 dark:bg-indigo-950/60 dark:text-indigo-300';
+        case 'calendar_event':
+            return 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-950/60 dark:text-violet-300';
+        case 'invalid_whatsapp':
+            return 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300';
+        case 'test':
+            return 'bg-slate-100 text-slate-700 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-200';
+        default:
+            return 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300';
+    }
+};
 
 const applyLogFilters = () => {
     router.get(
@@ -624,53 +711,305 @@ const submitTest = () => {
                 </form>
 
                 <!-- TAB 3: Uji Coba Kirim WhatsApp -->
+                <div v-show="activeTab === 'uji'" class="space-y-6">
+                    <section
+                        class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                    >
+                        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+                            <h3 class="text-base font-bold text-[#082558] dark:text-white">
+                                Uji Coba Kirim WhatsApp
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                Simpan pengaturan terlebih dahulu sebelum mengirim pesan uji coba menggunakan konfigurasi GOWA yang tersimpan.
+                            </p>
+                        </div>
+
+                        <form class="p-6 space-y-4" @submit.prevent="submitTest">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <InputLabel for="test_phone" value="Nomor WhatsApp / ID Grup Tujuan (Opsional)" />
+                                    <TextInput
+                                        id="test_phone"
+                                        v-model="testForm.test_phone"
+                                        :uppercase="false"
+                                        type="text"
+                                        class="mt-1 block w-full"
+                                        placeholder="Kosongkan untuk pakai nomor Admin Bidang pertama"
+                                    />
+                                    <InputError :message="testForm.errors.test_phone" class="mt-1" />
+                                </div>
+
+                                <div>
+                                    <InputLabel for="test_message" value="Pesan Uji Coba" />
+                                    <TextInput
+                                        id="test_message"
+                                        v-model="testForm.test_message"
+                                        :uppercase="false"
+                                        type="text"
+                                        class="mt-1 block w-full"
+                                    />
+                                    <InputError :message="testForm.errors.test_message" class="mt-1" />
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
+                                <PrimaryButton type="submit" :disabled="testForm.processing">
+                                    Kirim Pesan Uji Coba
+                                </PrimaryButton>
+                            </div>
+                        </form>
+                    </section>
+
+                    <!-- Riwayat Uji Coba Terkirim -->
+                    <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h4 class="text-sm font-bold text-[#082558] dark:text-white">
+                                    Riwayat Uji Coba Terkirim
+                                </h4>
+                                <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                    Menampilkan 5 pengiriman pesan uji coba terakhir.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline"
+                                @click="activeTab = 'notif'"
+                            >
+                                Lihat Semua Riwayat Notif &rarr;
+                            </button>
+                        </div>
+
+                        <div v-if="!recentTestLogs || recentTestLogs.length === 0" class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                            Belum ada riwayat uji coba pengiriman WhatsApp.
+                        </div>
+
+                        <div v-else class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-200/80 dark:divide-slate-800 text-xs">
+                                <thead class="bg-slate-50 dark:bg-slate-800/70">
+                                    <tr>
+                                        <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
+                                        <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Tujuan</th>
+                                        <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Ringkasan Pesan</th>
+                                        <th class="px-4 py-2.5 text-center font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
+                                        <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                                    <tr v-for="log in recentTestLogs" :key="log.id" class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-600 dark:text-slate-300 tabular-nums">{{ log.sent_at || log.created_at || '-' }}</td>
+                                        <td class="px-4 py-2.5 whitespace-nowrap font-mono text-slate-700 dark:text-slate-200">{{ log.phone || '-' }}</td>
+                                        <td class="px-4 py-2.5 max-w-xs text-slate-600 dark:text-slate-300">
+                                            <span class="line-clamp-1">{{ log.message_excerpt }}</span>
+                                        </td>
+                                        <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                                            <span
+                                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset"
+                                                :class="logStatusBadgeClass(log.status)"
+                                            >
+                                                {{ log.status_label }}
+                                            </span>
+                                        </td>
+                                        <td class="px-4 py-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                            <span v-if="log.error_message" class="text-rose-600 dark:text-rose-400">{{ log.error_message }}</span>
+                                            <span v-else-if="log.http_status" class="font-mono">HTTP {{ log.http_status }}</span>
+                                            <span v-else>&mdash;</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- TAB 4: Riwayat Pengiriman Notifikasi WhatsApp -->
                 <section
-                    v-show="activeTab === 'uji'"
+                    v-show="activeTab === 'notif'"
                     class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
                 >
                     <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
                         <h3 class="text-base font-bold text-[#082558] dark:text-white">
-                            Uji Coba Kirim WhatsApp
+                            Riwayat Pengiriman Notifikasi WhatsApp
                         </h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400">
-                            Simpan pengaturan terlebih dahulu sebelum mengirim pesan uji coba menggunakan konfigurasi GOWA yang tersimpan.
+                            Rekam jejak seluruh notifikasi yang dikirim melalui GOWA: uji coba, klaim perpustakaan, aktivasi mitra, reminder H-1, sirkulasi, laporan harian, event, dan info WA tidak valid.
                         </p>
                     </div>
 
-                    <form class="p-6 space-y-4" @submit.prevent="submitTest">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <InputLabel for="test_phone" value="Nomor WhatsApp / ID Grup Tujuan (Opsional)" />
-                                <TextInput
-                                    id="test_phone"
-                                    v-model="testForm.test_phone"
-                                    :uppercase="false"
-                                    type="text"
-                                    class="mt-1 block w-full"
-                                    placeholder="Kosongkan untuk pakai nomor Admin Bidang pertama"
-                                />
-                                <InputError :message="testForm.errors.test_phone" class="mt-1" />
+                    <div class="p-6 space-y-5">
+                        <!-- Summary KPI Cards -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
+                                <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Total Pengiriman</div>
+                                <div class="mt-1 text-2xl font-extrabold tabular-nums text-[#082558] dark:text-white">
+                                    {{ formatNumber(notificationStats.total) }}
+                                </div>
                             </div>
-
-                            <div>
-                                <InputLabel for="test_message" value="Pesan Uji Coba" />
-                                <TextInput
-                                    id="test_message"
-                                    v-model="testForm.test_message"
-                                    :uppercase="false"
-                                    type="text"
-                                    class="mt-1 block w-full"
-                                />
-                                <InputError :message="testForm.errors.test_message" class="mt-1" />
+                            <div class="rounded-xl border border-emerald-200/70 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5">
+                                <div class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">Terkirim</div>
+                                <div class="mt-1 text-2xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">
+                                    {{ formatNumber(notificationStats.sent) }}
+                                </div>
+                            </div>
+                            <div class="rounded-xl border border-rose-200/70 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-3.5">
+                                <div class="text-[11px] font-semibold text-rose-700 dark:text-rose-300">Gagal</div>
+                                <div class="mt-1 text-2xl font-extrabold tabular-nums text-rose-700 dark:text-rose-300">
+                                    {{ formatNumber(notificationStats.failed) }}
+                                </div>
                             </div>
                         </div>
 
-                        <div class="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
-                            <PrimaryButton type="submit" :disabled="testForm.processing">
-                                Kirim Pesan Uji Coba
-                            </PrimaryButton>
+                        <!-- Filter Toolbar -->
+                        <form class="flex flex-col md:flex-row gap-2.5" @submit.prevent="applyNotifFilters">
+                            <div class="relative flex-1">
+                                <svg class="size-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                    <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
+                                </svg>
+                                <input
+                                    v-model="notifSearch"
+                                    type="text"
+                                    placeholder="Cari penerima, nomor WA, atau isi pesan..."
+                                    class="w-full rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:border-[#1352B8] focus:ring-[#1352B8] ps-9 py-2"
+                                >
+                            </div>
+                            <select
+                                v-model="notifType"
+                                class="rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-[#1352B8] focus:ring-[#1352B8] py-2 md:w-48"
+                            >
+                                <option value="">Semua Jenis Notifikasi</option>
+                                <option
+                                    v-for="opt in notificationTypeOptions"
+                                    :key="opt.value"
+                                    :value="opt.value"
+                                >
+                                    {{ opt.label }}
+                                </option>
+                            </select>
+                            <select
+                                v-model="notifStatus"
+                                class="rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-[#1352B8] focus:ring-[#1352B8] py-2 md:w-36"
+                            >
+                                <option value="">Semua Status</option>
+                                <option value="sent">Terkirim</option>
+                                <option value="failed">Gagal</option>
+                            </select>
+                            <div class="flex items-center gap-2">
+                                <PrimaryButton type="submit" class="!py-2 !px-4 !text-xs">
+                                    Filter
+                                </PrimaryButton>
+                                <SecondaryButton
+                                    v-if="notifSearch || notifType || notifStatus"
+                                    type="button"
+                                    class="!py-2 !px-3 !text-xs"
+                                    @click="resetNotifFilters"
+                                >
+                                    Reset
+                                </SecondaryButton>
+                            </div>
+                        </form>
+
+                        <!-- Empty State -->
+                        <div
+                            v-if="!notificationLogs.data || notificationLogs.data.length === 0"
+                            class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/30 p-10 text-center text-xs text-slate-500 dark:text-slate-400"
+                        >
+                            Belum ada riwayat pengiriman notifikasi WhatsApp untuk filter ini.
                         </div>
-                    </form>
+
+                        <!-- Table -->
+                        <div v-else class="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
+                            <table class="min-w-full divide-y divide-slate-200/80 dark:divide-slate-800 text-xs">
+                                <thead class="bg-slate-50 dark:bg-slate-800/70">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
+                                        <th class="px-4 py-3 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Jenis</th>
+                                        <th class="px-4 py-3 text-left font-bold text-slate-500 dark:text-slate-400">Penerima &amp; Nomor WA</th>
+                                        <th class="px-4 py-3 text-left font-bold text-slate-500 dark:text-slate-400">Isi Pesan</th>
+                                        <th class="px-4 py-3 text-center font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
+                                        <th class="px-4 py-3 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Pengirim / Sumber</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                                    <tr
+                                        v-for="log in notificationLogs.data"
+                                        :key="log.id"
+                                        class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition"
+                                    >
+                                        <td class="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-300 tabular-nums align-top">
+                                            {{ log.sent_at || log.created_at || '-' }}
+                                        </td>
+                                        <td class="px-4 py-3 whitespace-nowrap align-top">
+                                            <span
+                                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ring-1 ring-inset"
+                                                :class="notifTypeBadgeClass(log.notification_type)"
+                                            >
+                                                {{ log.type_label }}
+                                            </span>
+                                        </td>
+                                        <td class="px-4 py-3 min-w-[160px] align-top">
+                                            <div class="font-bold text-slate-900 dark:text-white">{{ log.recipient_name || '-' }}</div>
+                                            <div class="font-mono text-[11px] text-slate-500 dark:text-slate-400">{{ log.phone || '-' }}</div>
+                                        </td>
+                                        <td class="px-4 py-3 max-w-xs align-top">
+                                            <div class="text-slate-700 dark:text-slate-300 line-clamp-2">{{ log.message_excerpt }}</div>
+                                            <button
+                                                type="button"
+                                                class="mt-1 text-[11px] font-semibold text-[#1352B8] dark:text-blue-400 hover:underline"
+                                                @click="selectedNotifModal = log"
+                                            >
+                                                Lihat penuh
+                                            </button>
+                                        </td>
+                                        <td class="px-4 py-3 text-center whitespace-nowrap align-top">
+                                            <span
+                                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset"
+                                                :class="logStatusBadgeClass(log.status)"
+                                            >
+                                                {{ log.status_label }}
+                                            </span>
+                                            <div v-if="log.error_message" class="mt-1 text-[11px] text-rose-600 dark:text-rose-400 max-w-[180px] whitespace-normal text-left">
+                                                {{ log.error_message }}
+                                            </div>
+                                        </td>
+                                        <td class="px-4 py-3 whitespace-nowrap align-top">
+                                            <div class="font-semibold text-slate-700 dark:text-slate-200">{{ log.triggered_by_name }}</div>
+                                            <div class="text-[11px] text-slate-500 dark:text-slate-400">{{ log.source_label }}</div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Pagination -->
+                        <div
+                            v-if="notificationLogs.links && notificationLogs.links.length > 3"
+                            class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2"
+                        >
+                            <div class="text-xs text-slate-500 dark:text-slate-400">
+                                Menampilkan {{ notificationLogs.from ?? 0 }}&ndash;{{ notificationLogs.to ?? 0 }} dari {{ formatNumber(notificationLogs.total ?? 0) }} riwayat
+                            </div>
+                            <div class="flex flex-wrap gap-1">
+                                <template v-for="(link, idx) in notificationLogs.links" :key="idx">
+                                    <Link
+                                        v-if="link.url"
+                                        :href="link.url.includes('tab=') ? link.url : `${link.url}${link.url.includes('?') ? '&' : '?'}tab=notif`"
+                                        preserve-scroll
+                                        preserve-state
+                                        class="px-3 py-1.5 text-xs font-medium rounded-lg border transition"
+                                        :class="link.active
+                                            ? 'bg-[#1352B8] text-white border-[#1352B8]'
+                                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'"
+                                        v-html="link.label"
+                                    />
+                                    <span
+                                        v-else
+                                        class="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 text-slate-400"
+                                        v-html="link.label"
+                                    />
+                                </template>
+                            </div>
+                        </div>
+                    </div>
                 </section>
 
                 <!-- TAB 4: Riwayat Pengiriman Link Aktivasi -->
@@ -876,6 +1215,62 @@ const submitTest = () => {
                         </div>
                     </div>
                 </section>
+            </div>
+        </div>
+
+        <!-- Modal Pratinjau Isi Pesan Notifikasi -->
+        <div
+            v-if="selectedNotifModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            @click.self="selectedNotifModal = null"
+        >
+            <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/40">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span
+                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ring-1 ring-inset"
+                                :class="notifTypeBadgeClass(selectedNotifModal.notification_type)"
+                            >
+                                {{ selectedNotifModal.type_label }}
+                            </span>
+                            <span
+                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ring-1 ring-inset"
+                                :class="logStatusBadgeClass(selectedNotifModal.status)"
+                            >
+                                {{ selectedNotifModal.status_label }}
+                            </span>
+                        </div>
+                        <h4 class="mt-2 text-sm font-bold text-[#082558] dark:text-white">
+                            {{ selectedNotifModal.recipient_name || 'Penerima WhatsApp' }}
+                        </h4>
+                        <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            {{ selectedNotifModal.phone }} &bull; {{ selectedNotifModal.sent_at || selectedNotifModal.created_at }}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition"
+                        aria-label="Tutup pratinjau pesan"
+                        @click="selectedNotifModal = null"
+                    >
+                        <svg class="size-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                        </svg>
+                    </button>
+                </div>
+                <div class="p-5 max-h-[60vh] overflow-y-auto space-y-3">
+                    <div class="rounded-xl border border-emerald-200/70 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/30 p-4 text-xs text-slate-800 dark:text-slate-100 whitespace-pre-wrap leading-relaxed font-sans">{{ selectedNotifModal.message }}</div>
+                    <div v-if="selectedNotifModal.error_message" class="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300">
+                        <strong>Keterangan gagal:</strong> {{ selectedNotifModal.error_message }}
+                    </div>
+                </div>
+                <div class="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>Pengirim: <strong class="text-slate-700 dark:text-slate-200">{{ selectedNotifModal.triggered_by_name }}</strong> ({{ selectedNotifModal.source_label }})</span>
+                    <SecondaryButton type="button" class="!py-1.5 !px-3 !text-xs" @click="selectedNotifModal = null">
+                        Tutup
+                    </SecondaryButton>
+                </div>
             </div>
         </div>
     </AppLayout>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Superadmin\UpdateInlisliteSettingsRequest;
+use App\Models\GowaNotificationLog;
 use App\Models\InlisliteReminderLog;
 use App\Services\GowaNotificationService;
 use App\Services\GowaSettingService;
@@ -15,6 +16,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -59,10 +62,38 @@ class InlisliteReminderController extends Controller
                     'sent_at' => $log->sent_at?->format('d M Y H:i'),
                     'created_at' => $log->created_at?->format('d M Y H:i'),
                     'triggered_by_name' => $log->triggeredBy?->name ?? 'Jadwal Otomatis',
+                    'timestamp_sort' => ($log->sent_at ?? $log->created_at)?->timestamp ?? 0,
                 ];
             })
             ->values()
             ->all();
+
+        $dailyReportLogs = [];
+        if (Schema::hasTable('gowa_notification_logs')) {
+            $dailyReportLogs = GowaNotificationLog::query()
+                ->with('triggeredBy:id,name')
+                ->where('notification_type', GowaNotificationLog::TYPE_DAILY_REPORT)
+                ->latest('id')
+                ->limit(20)
+                ->get()
+                ->map(fn (GowaNotificationLog $log): array => [
+                    'id' => 'daily-'.$log->id,
+                    'notification_type' => GowaNotificationLog::TYPE_DAILY_REPORT,
+                    'type_label' => $log->typeLabel(),
+                    'recipient_name' => $log->recipient_name,
+                    'phone' => $log->phone,
+                    'message' => $log->message,
+                    'message_excerpt' => Str::limit(trim((string) preg_replace('/\s+/', ' ', $log->message)), 110),
+                    'status' => $log->status,
+                    'error_message' => $log->error_message,
+                    'sent_at' => $log->sent_at?->format('d M Y H:i'),
+                    'created_at' => $log->created_at?->format('d M Y H:i'),
+                    'triggered_by_name' => $log->triggeredBy?->name ?? $log->sourceLabel(),
+                    'timestamp_sort' => ($log->sent_at ?? $log->created_at)?->timestamp ?? 0,
+                ])
+                ->values()
+                ->all();
+        }
 
         $resolvedTarget = $this->syncService->resolveTargetPerpustakaan();
         $adminBidangRecipientsCount = count($this->gowaNotifier->parseRecipients($gowa['admin_bidang_phones']));
@@ -91,6 +122,7 @@ class InlisliteReminderController extends Controller
                 'nama' => $resolvedTarget->nama,
             ] : null,
             'logs' => $logs,
+            'dailyReportLogs' => $dailyReportLogs,
         ]);
     }
 
@@ -186,9 +218,9 @@ class InlisliteReminderController extends Controller
             ->with($result['ok'] ? 'success' : 'error', $result['message']);
     }
 
-    public function sendDailyReport(): RedirectResponse
+    public function sendDailyReport(Request $request): RedirectResponse
     {
-        $result = $this->syncService->sendDailyReportToAdminBidang(null, true);
+        $result = $this->syncService->sendDailyReportToAdminBidang(null, true, $request->user());
 
         return redirect()->route('superadmin.inlislite.edit')
             ->with($result['ok'] ? 'success' : 'error', $result['message']);

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CalendarEvent;
+use App\Models\GowaNotificationLog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Sleep;
@@ -49,7 +50,13 @@ class CalendarEventNotificationService
         }
 
         $message = $this->formatSingleEventMessage($event, 'Event Baru Dijadwalkan', $now);
-        $dispatch = $this->broadcast($recipients, $message);
+        $dispatch = $this->broadcast(
+            $recipients,
+            $message,
+            'Admin Bidang ('.Str::limit($event->judul, 80).')',
+            auth()->id() ?? $event->created_by,
+            auth()->check() ? GowaNotificationLog::SOURCE_MANUAL : GowaNotificationLog::SOURCE_SYSTEM,
+        );
 
         if ($dispatch['sent'] > 0) {
             $event->forceFill(['notified_created_at' => now()])->save();
@@ -79,7 +86,13 @@ class CalendarEventNotificationService
         }
 
         $message = $this->formatSingleEventMessage($event, 'Pengingat Calendar of Event', $now);
-        $dispatch = $this->broadcast($recipients, $message);
+        $dispatch = $this->broadcast(
+            $recipients,
+            $message,
+            'Admin Bidang ('.Str::limit($event->judul, 80).')',
+            auth()->id() ?? $event->created_by,
+            auth()->check() ? GowaNotificationLog::SOURCE_MANUAL : GowaNotificationLog::SOURCE_SYSTEM,
+        );
 
         if ($dispatch['sent'] > 0) {
             $updates = ['notified_upcoming_at' => now()];
@@ -142,7 +155,13 @@ class CalendarEventNotificationService
         }
 
         $message = $this->formatUpcomingDigestMessage($events, $today);
-        $dispatch = $this->broadcast($recipients, $message);
+        $dispatch = $this->broadcast(
+            $recipients,
+            $message,
+            'Admin Bidang (Pengingat Event)',
+            null,
+            GowaNotificationLog::SOURCE_SCHEDULED,
+        );
 
         if ($dispatch['sent'] > 0) {
             CalendarEvent::query()
@@ -195,8 +214,13 @@ class CalendarEventNotificationService
      * @param  list<string>  $recipients
      * @return array{sent: int, failed: int}
      */
-    private function broadcast(array $recipients, string $message): array
-    {
+    private function broadcast(
+        array $recipients,
+        string $message,
+        string $recipientName = 'Admin Bidang',
+        ?int $triggeredBy = null,
+        string $source = GowaNotificationLog::SOURCE_SYSTEM,
+    ): array {
         $sent = 0;
         $failed = 0;
         $lastRecipient = null;
@@ -206,7 +230,12 @@ class CalendarEventNotificationService
                 Sleep::for(GowaNotificationService::INTER_RECIPIENT_DELAY_SECONDS)->seconds();
             }
 
-            $result = $this->gowa->sendMessage($recipient, $message);
+            $result = $this->gowa->sendMessage($recipient, $message, [
+                'notification_type' => GowaNotificationLog::TYPE_CALENDAR_EVENT,
+                'recipient_name' => $recipientName,
+                'triggered_by' => $triggeredBy,
+                'trigger_source' => $source,
+            ]);
             $lastRecipient = $recipient;
 
             if ($result['ok']) {

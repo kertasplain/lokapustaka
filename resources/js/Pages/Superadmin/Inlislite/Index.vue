@@ -46,6 +46,10 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    dailyReportLogs: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const activeTab = ref('pengaturan');
@@ -485,10 +489,49 @@ const sendCirculationNow = (type) => {
     );
 };
 
-const historyTypeFilter = ref('all'); // 'all' | 'due_reminder' | 'loan' | 'return'
+const historyTypeFilter = ref('all'); // 'all' | 'due_reminder' | 'loan' | 'return' | 'daily_report'
+const activeMessageModal = ref(null);
+
+const allHistoryLogs = computed(() => {
+    const combined = [
+        ...(props.logs ?? []),
+        ...(props.dailyReportLogs ?? []),
+    ];
+    return combined.sort((a, b) => Number(b.timestamp_sort ?? 0) - Number(a.timestamp_sort ?? 0));
+});
+
+const dueReminderLogs = computed(() =>
+    (props.logs ?? [])
+        .filter((log) => (log.notification_type || 'due_reminder') === 'due_reminder')
+        .slice(0, 10),
+);
+
+const loanHistoryLogs = computed(() =>
+    (props.logs ?? [])
+        .filter((log) => log.notification_type === 'loan')
+        .slice(0, 10),
+);
+
+const returnHistoryLogs = computed(() =>
+    (props.logs ?? [])
+        .filter((log) => log.notification_type === 'return')
+        .slice(0, 10),
+);
+
+const dailyReportHistoryLogs = computed(() => (props.dailyReportLogs ?? []).slice(0, 10));
+
+const logCountStats = (list) => ({
+    sent: list.filter((l) => l.status === 'sent').length,
+    failed: list.filter((l) => l.status !== 'sent').length,
+});
+
+const openHistoryTab = (type) => {
+    historyTypeFilter.value = type;
+    activeTab.value = 'riwayat';
+};
 
 const filteredLogs = computed(() => {
-    const all = props.logs ?? [];
+    const all = allHistoryLogs.value;
     if (historyTypeFilter.value === 'all') {
         return all;
     }
@@ -501,6 +544,8 @@ const historyTypeBadgeClass = (type) => {
             return 'bg-blue-50 dark:bg-blue-950/60 text-[#1352B8] dark:text-blue-300 ring-blue-600/20';
         case 'return':
             return 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20';
+        case 'daily_report':
+            return 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 ring-indigo-600/20';
         default:
             return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-amber-600/20';
     }
@@ -670,10 +715,10 @@ const sendNow = () => {
                 </div>
 
                 <div
-                    v-if="!schedulerStatus.active && (inlislite.inlislite_sync_enabled || inlislite.inlislite_enabled || inlislite.inlislite_daily_report_enabled)"
+                    v-if="!schedulerStatus.active && (inlislite.inlislite_sync_enabled || inlislite.inlislite_enabled || inlislite.inlislite_daily_report_enabled || inlislite.inlislite_loan_notif_enabled || inlislite.inlislite_return_notif_enabled)"
                     class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-4 text-sm text-rose-800 dark:text-rose-200"
                 >
-                    <strong>Scheduler Laravel belum berjalan.</strong> Sinkronisasi otomatis 30 menit, pengingat H-1, dan laporan harian tidak akan dieksekusi otomatis sampai <code>php artisan schedule:work</code> (atau cron <code>php artisan schedule:run</code> tiap menit) dijalankan di server.
+                    <strong>Scheduler Laravel belum berjalan.</strong> Sinkronisasi otomatis {{ form.inlislite_sync_interval_minutes || 10 }} menit, pengingat H-1, notifikasi buku terpinjam/kembali, dan laporan harian tidak akan dieksekusi otomatis sampai <code>php artisan schedule:work</code> (atau cron <code>php artisan schedule:run</code> tiap menit) dijalankan di server.
                 </div>
 
                 <div
@@ -1762,6 +1807,84 @@ const sendNow = () => {
                     </div>
                 </section>
 
+                <!-- Riwayat Terkirim: Reminder H-1 -->
+                <section
+                    v-show="activeTab === 'reminder'"
+                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                >
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
+                        <div>
+                            <h3 class="text-sm font-bold text-[#082558] dark:text-white">
+                                Riwayat Terkirim Reminder H-1
+                            </h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                10 pengiriman reminder jatuh tempo terakhir.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                            <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
+                                Terkirim: {{ logCountStats(dueReminderLogs).sent }}
+                            </span>
+                            <span v-if="logCountStats(dueReminderLogs).failed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
+                                Gagal: {{ logCountStats(dueReminderLogs).failed }}
+                            </span>
+                            <button
+                                type="button"
+                                class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline ms-1"
+                                @click="openHistoryTab('due_reminder')"
+                            >
+                                Lihat Semua Riwayat &rarr;
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="dueReminderLogs.length === 0" class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                        Belum ada riwayat pengiriman Reminder H-1.
+                    </div>
+
+                    <div v-else class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                            <thead class="bg-slate-50 dark:bg-slate-800/70">
+                                <tr>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Anggota &amp; WA</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Buku</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                <tr v-for="log in dueReminderLogs" :key="`rem-log-${log.id}`">
+                                    <td class="px-4 py-2.5 whitespace-nowrap align-top">
+                                        <div class="font-semibold text-slate-900 dark:text-white">{{ log.sent_at || log.created_at }}</div>
+                                        <div class="text-[11px] text-slate-500">Tempo: {{ log.due_date }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top">
+                                        <div class="font-bold text-slate-900 dark:text-white">{{ log.member_name }}</div>
+                                        <div class="font-mono text-[11px] text-slate-500">{{ log.member_no }} &bull; {{ log.phone || '-' }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top max-w-xs">
+                                        <div class="font-semibold text-slate-700 dark:text-slate-300">{{ log.books_count }} buku</div>
+                                        <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{{ log.books_summary }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top whitespace-nowrap">
+                                        <span
+                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                            :class="log.status === 'sent'
+                                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                                : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'"
+                                        >
+                                            {{ log.status === 'sent' ? 'Terkirim' : 'Gagal' }}
+                                        </span>
+                                        <div v-if="log.error_message" class="mt-1 text-[11px] text-rose-600 dark:text-rose-400 whitespace-normal max-w-[180px]">
+                                            {{ log.error_message }}
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
                 <!-- TAB 4 (bagian pratinjau): Pratinjau Buku Terpinjam & Kirim Sekarang -->
                 <section
                     v-show="activeTab === 'sirkulasi' && sirkulasiSubView === 'loan'"
@@ -1855,6 +1978,84 @@ const sendNow = () => {
                                 </table>
                             </div>
                         </div>
+                    </div>
+                </section>
+
+                <!-- Riwayat Terkirim: Buku Terpinjam -->
+                <section
+                    v-show="activeTab === 'sirkulasi' && sirkulasiSubView === 'loan'"
+                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                >
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
+                        <div>
+                            <h3 class="text-sm font-bold text-[#082558] dark:text-white">
+                                Riwayat Terkirim Buku Terpinjam
+                            </h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                10 pengiriman notifikasi buku terpinjam terakhir.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                            <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
+                                Terkirim: {{ logCountStats(loanHistoryLogs).sent }}
+                            </span>
+                            <span v-if="logCountStats(loanHistoryLogs).failed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
+                                Gagal: {{ logCountStats(loanHistoryLogs).failed }}
+                            </span>
+                            <button
+                                type="button"
+                                class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline ms-1"
+                                @click="openHistoryTab('loan')"
+                            >
+                                Lihat Semua Riwayat &rarr;
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="loanHistoryLogs.length === 0" class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                        Belum ada riwayat pengiriman notifikasi Buku Terpinjam.
+                    </div>
+
+                    <div v-else class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                            <thead class="bg-slate-50 dark:bg-slate-800/70">
+                                <tr>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Anggota &amp; WA</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Buku</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                <tr v-for="log in loanHistoryLogs" :key="`loan-log-${log.id}`">
+                                    <td class="px-4 py-2.5 whitespace-nowrap align-top">
+                                        <div class="font-semibold text-slate-900 dark:text-white">{{ log.sent_at || log.created_at }}</div>
+                                        <div class="text-[11px] text-slate-500">Transaksi: {{ log.due_date }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top">
+                                        <div class="font-bold text-slate-900 dark:text-white">{{ log.member_name }}</div>
+                                        <div class="font-mono text-[11px] text-slate-500">{{ log.member_no }} &bull; {{ log.phone || '-' }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top max-w-xs">
+                                        <div class="font-semibold text-slate-700 dark:text-slate-300">{{ log.books_count }} buku</div>
+                                        <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{{ log.books_summary }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top whitespace-nowrap">
+                                        <span
+                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                            :class="log.status === 'sent'
+                                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                                : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'"
+                                        >
+                                            {{ log.status === 'sent' ? 'Terkirim' : 'Gagal' }}
+                                        </span>
+                                        <div v-if="log.error_message" class="mt-1 text-[11px] text-rose-600 dark:text-rose-400 whitespace-normal max-w-[180px]">
+                                            {{ log.error_message }}
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </section>
 
@@ -1954,6 +2155,168 @@ const sendNow = () => {
                     </div>
                 </section>
 
+                <!-- Riwayat Terkirim: Buku Kembali -->
+                <section
+                    v-show="activeTab === 'sirkulasi' && sirkulasiSubView === 'return'"
+                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                >
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
+                        <div>
+                            <h3 class="text-sm font-bold text-[#082558] dark:text-white">
+                                Riwayat Terkirim Buku Kembali
+                            </h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                10 pengiriman notifikasi buku kembali terakhir.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                            <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
+                                Terkirim: {{ logCountStats(returnHistoryLogs).sent }}
+                            </span>
+                            <span v-if="logCountStats(returnHistoryLogs).failed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
+                                Gagal: {{ logCountStats(returnHistoryLogs).failed }}
+                            </span>
+                            <button
+                                type="button"
+                                class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline ms-1"
+                                @click="openHistoryTab('return')"
+                            >
+                                Lihat Semua Riwayat &rarr;
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="returnHistoryLogs.length === 0" class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                        Belum ada riwayat pengiriman notifikasi Buku Kembali.
+                    </div>
+
+                    <div v-else class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                            <thead class="bg-slate-50 dark:bg-slate-800/70">
+                                <tr>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Anggota &amp; WA</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Buku</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                <tr v-for="log in returnHistoryLogs" :key="`return-log-${log.id}`">
+                                    <td class="px-4 py-2.5 whitespace-nowrap align-top">
+                                        <div class="font-semibold text-slate-900 dark:text-white">{{ log.sent_at || log.created_at }}</div>
+                                        <div class="text-[11px] text-slate-500">Transaksi: {{ log.due_date }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top">
+                                        <div class="font-bold text-slate-900 dark:text-white">{{ log.member_name }}</div>
+                                        <div class="font-mono text-[11px] text-slate-500">{{ log.member_no }} &bull; {{ log.phone || '-' }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top max-w-xs">
+                                        <div class="font-semibold text-slate-700 dark:text-slate-300">{{ log.books_count }} buku</div>
+                                        <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{{ log.books_summary }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top whitespace-nowrap">
+                                        <span
+                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                            :class="log.status === 'sent'
+                                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                                : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'"
+                                        >
+                                            {{ log.status === 'sent' ? 'Terkirim' : 'Gagal' }}
+                                        </span>
+                                        <div v-if="log.error_message" class="mt-1 text-[11px] text-rose-600 dark:text-rose-400 whitespace-normal max-w-[180px]">
+                                            {{ log.error_message }}
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Riwayat Terkirim: Laporan Harian -->
+                <section
+                    v-show="activeTab === 'laporan'"
+                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                >
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
+                        <div>
+                            <h3 class="text-sm font-bold text-[#082558] dark:text-white">
+                                Riwayat Terkirim Laporan Harian
+                            </h3>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                10 pengiriman laporan harian terakhir ke Admin Bidang.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                            <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5">
+                                Terkirim: {{ logCountStats(dailyReportHistoryLogs).sent }}
+                            </span>
+                            <span v-if="logCountStats(dailyReportHistoryLogs).failed > 0" class="rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-2.5 py-0.5">
+                                Gagal: {{ logCountStats(dailyReportHistoryLogs).failed }}
+                            </span>
+                            <button
+                                type="button"
+                                class="text-xs font-semibold text-[#1352B8] dark:text-blue-400 hover:underline ms-1"
+                                @click="openHistoryTab('daily_report')"
+                            >
+                                Lihat Semua Riwayat &rarr;
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="dailyReportHistoryLogs.length === 0" class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                        Belum ada riwayat pengiriman Laporan Harian.
+                    </div>
+
+                    <div v-else class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                            <thead class="bg-slate-50 dark:bg-slate-800/70">
+                                <tr>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Penerima &amp; WA</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Ringkasan Laporan</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                <tr v-for="log in dailyReportHistoryLogs" :key="`inline-${log.id}`">
+                                    <td class="px-4 py-2.5 whitespace-nowrap align-top">
+                                        <div class="font-semibold text-slate-900 dark:text-white">{{ log.sent_at || log.created_at }}</div>
+                                        <div class="text-[11px] text-slate-400">{{ log.triggered_by_name }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top">
+                                        <div class="font-bold text-slate-900 dark:text-white">{{ log.recipient_name || 'Admin Bidang' }}</div>
+                                        <div class="font-mono text-[11px] text-slate-500">{{ log.phone || '-' }}</div>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top max-w-xs">
+                                        <div class="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">{{ log.message_excerpt }}</div>
+                                        <button
+                                            type="button"
+                                            class="mt-1 text-[11px] font-semibold text-[#1352B8] dark:text-blue-400 hover:underline"
+                                            @click="activeMessageModal = log"
+                                        >
+                                            Lihat pesan
+                                        </button>
+                                    </td>
+                                    <td class="px-4 py-2.5 align-top whitespace-nowrap">
+                                        <span
+                                            class="inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                            :class="log.status === 'sent'
+                                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                                : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'"
+                                        >
+                                            {{ log.status === 'sent' ? 'Terkirim' : 'Gagal' }}
+                                        </span>
+                                        <div v-if="log.error_message" class="mt-1 text-[11px] text-rose-600 dark:text-rose-400 whitespace-normal max-w-[180px]">
+                                            {{ log.error_message }}
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
                 <!-- TAB 7: Riwayat Pengiriman Terbaru -->
                 <section
                     v-show="activeTab === 'riwayat'"
@@ -1965,7 +2328,7 @@ const sendNow = () => {
                                 Riwayat Pengiriman Notifikasi Terbaru
                             </h3>
                             <p class="text-xs text-slate-500 dark:text-slate-400">
-                                Menampilkan hingga 40 log pengiriman reminder H-1, buku terpinjam, dan buku kembali terakhir.
+                                Menampilkan log pengiriman reminder H-1, buku terpinjam, buku kembali, dan laporan harian terakhir.
                             </p>
                         </div>
                         <div class="inline-flex flex-wrap gap-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 p-1">
@@ -1975,6 +2338,7 @@ const sendNow = () => {
                                     { value: 'due_reminder', label: 'Reminder H-1' },
                                     { value: 'loan', label: 'Buku Terpinjam' },
                                     { value: 'return', label: 'Buku Kembali' },
+                                    { value: 'daily_report', label: 'Laporan Harian' },
                                 ]"
                                 :key="opt.value"
                                 type="button"
@@ -1999,8 +2363,8 @@ const sendNow = () => {
                                 <tr>
                                     <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Jenis</th>
                                     <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Waktu / Tanggal</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Anggota &amp; WA</th>
-                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Buku</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Penerima &amp; WA</th>
+                                    <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Buku / Ringkasan</th>
                                     <th class="px-4 py-2.5 text-left font-bold text-slate-500 dark:text-slate-400">Status</th>
                                 </tr>
                             </thead>
@@ -2016,16 +2380,30 @@ const sendNow = () => {
                                     </td>
                                     <td class="px-4 py-3 align-top whitespace-nowrap">
                                         <div class="font-semibold text-slate-900 dark:text-white">{{ log.sent_at || log.created_at }}</div>
-                                        <div class="text-[11px] text-slate-500">
+                                        <div v-if="log.notification_type !== 'daily_report'" class="text-[11px] text-slate-500">
                                             {{ log.notification_type === 'loan' || log.notification_type === 'return' ? 'Transaksi' : 'Tempo' }}: {{ log.due_date }}
                                         </div>
                                         <div class="text-[11px] text-slate-400">{{ log.triggered_by_name }}</div>
                                     </td>
-                                    <td class="px-4 py-3 align-top">
+                                    <td v-if="log.notification_type === 'daily_report'" class="px-4 py-3 align-top">
+                                        <div class="font-bold text-slate-900 dark:text-white">{{ log.recipient_name || 'Admin Bidang' }}</div>
+                                        <div class="font-mono text-[11px] text-slate-500">{{ log.phone || '-' }}</div>
+                                    </td>
+                                    <td v-else class="px-4 py-3 align-top">
                                         <div class="font-bold text-slate-900 dark:text-white">{{ log.member_name }}</div>
                                         <div class="font-mono text-[11px] text-slate-500">{{ log.member_no }} &bull; {{ log.phone || '-' }}</div>
                                     </td>
-                                    <td class="px-4 py-3 align-top max-w-xs">
+                                    <td v-if="log.notification_type === 'daily_report'" class="px-4 py-3 align-top max-w-xs">
+                                        <div class="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">{{ log.message_excerpt }}</div>
+                                        <button
+                                            type="button"
+                                            class="mt-1 text-[11px] font-semibold text-[#1352B8] dark:text-blue-400 hover:underline"
+                                            @click="activeMessageModal = log"
+                                        >
+                                            Lihat pesan
+                                        </button>
+                                    </td>
+                                    <td v-else class="px-4 py-3 align-top max-w-xs">
                                         <div class="font-semibold text-slate-700 dark:text-slate-300">{{ log.books_count }} buku</div>
                                         <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{{ log.books_summary }}</div>
                                     </td>
@@ -2047,6 +2425,54 @@ const sendNow = () => {
                         </table>
                     </div>
                 </section>
+            </div>
+        </div>
+
+        <!-- Modal Pratinjau Isi Pesan Laporan Harian -->
+        <div
+            v-if="activeMessageModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+            @click.self="activeMessageModal = null"
+        >
+            <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/40">
+                    <div>
+                        <span
+                            class="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold ring-1 ring-inset"
+                            :class="historyTypeBadgeClass(activeMessageModal.notification_type)"
+                        >
+                            {{ activeMessageModal.type_label || 'Laporan Harian' }}
+                        </span>
+                        <h4 class="mt-2 text-sm font-bold text-[#082558] dark:text-white">
+                            {{ activeMessageModal.recipient_name || 'Admin Bidang' }}
+                        </h4>
+                        <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            {{ activeMessageModal.phone || '-' }} &bull; {{ activeMessageModal.sent_at || activeMessageModal.created_at }}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition"
+                        aria-label="Tutup pratinjau pesan"
+                        @click="activeMessageModal = null"
+                    >
+                        <svg class="size-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                        </svg>
+                    </button>
+                </div>
+                <div class="p-5 max-h-[60vh] overflow-y-auto space-y-3">
+                    <div class="rounded-xl border border-indigo-200/70 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/30 p-4 text-xs text-slate-800 dark:text-slate-100 whitespace-pre-wrap leading-relaxed font-sans">{{ activeMessageModal.message }}</div>
+                    <div v-if="activeMessageModal.error_message" class="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3 text-xs text-rose-700 dark:text-rose-300">
+                        <strong>Keterangan gagal:</strong> {{ activeMessageModal.error_message }}
+                    </div>
+                </div>
+                <div class="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>Pengirim: <strong class="text-slate-700 dark:text-slate-200">{{ activeMessageModal.triggered_by_name }}</strong></span>
+                    <SecondaryButton type="button" class="!py-1.5 !px-3 !text-xs" @click="activeMessageModal = null">
+                        Tutup
+                    </SecondaryButton>
+                </div>
             </div>
         </div>
     </AppLayout>

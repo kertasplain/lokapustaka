@@ -113,16 +113,16 @@ class InvalidWhatsappMemberController extends Controller
         return back()->with('success', "Pemustaka {$member->member_name} ({$member->member_no}) dibuka kembali ke daftar perlu diperbarui.");
     }
 
-    public function notifyAdmin(): RedirectResponse
+    public function notifyAdmin(Request $request): RedirectResponse
     {
-        $result = $this->service->notifyAdminBidang(false);
+        $result = $this->service->notifyAdminBidang(false, null, $request->user());
 
         return back()->with($result['ok'] ? 'success' : 'error', $result['message']);
     }
 
-    public function notifySingle(InlisliteInvalidWhatsappMember $member): RedirectResponse
+    public function notifySingle(Request $request, InlisliteInvalidWhatsappMember $member): RedirectResponse
     {
-        $result = $this->service->notifyAdminBidang(false, $member);
+        $result = $this->service->notifyAdminBidang(false, $member, $request->user());
 
         return back()->with($result['ok'] ? 'success' : 'error', $result['message']);
     }

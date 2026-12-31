@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\GowaNotificationLog;
 use App\Models\MitraActivationLog;
 use App\Models\PerpustakaanClaimRequest;
 use App\Models\User;
@@ -167,7 +168,14 @@ TEXT;
 
         $url = $this->buildMitraActivationUrl($user);
         $message = $this->formatMitraActivationMessage($user, $url);
-        $result = $this->sendMessage($phone, $message);
+        $result = $this->sendMessage($phone, $message, [
+            'notification_type' => GowaNotificationLog::TYPE_MITRA_ACTIVATION,
+            'recipient_name' => (string) $user->name,
+            'triggered_by' => $triggerType === MitraActivationLog::TRIGGER_ADMIN ? auth()->id() : $user->id,
+            'trigger_source' => $triggerType === MitraActivationLog::TRIGGER_ADMIN
+                ? GowaNotificationLog::SOURCE_MANUAL
+                : GowaNotificationLog::SOURCE_SYSTEM,
+        ]);
 
         $this->recordActivationLog(
             $user,
@@ -238,26 +246,39 @@ TEXT;
     }
 
     /**
+     * @param  array{
+     *     notification_type?: string,
+     *     recipient_name?: string|null,
+     *     triggered_by?: int|null,
+     *     trigger_source?: string,
+     *     skip_log?: bool,
+     * }  $context
      * @return array{ok: bool, status: int|null, error: string|null}
      */
-    public function sendMessage(string $recipient, string $message): array
+    public function sendMessage(string $recipient, string $message, array $context = []): array
     {
         $config = $this->settings->config();
 
         if ($config['base_url'] === '') {
+            $error = 'URL server GOWA belum dikonfigurasi.';
+            $this->recordNotificationLog($recipient, $message, false, null, $error, $context);
+
             return [
                 'ok' => false,
                 'status' => null,
-                'error' => 'URL server GOWA belum dikonfigurasi.',
+                'error' => $error,
             ];
         }
 
         $normalized = $this->normalizeRecipient($recipient);
         if ($normalized === null) {
+            $error = 'Format nomor WhatsApp / ID grup tujuan tidak valid.';
+            $this->recordNotificationLog($recipient, $message, false, null, $error, $context);
+
             return [
                 'ok' => false,
                 'status' => null,
-                'error' => 'Format nomor WhatsApp / ID grup tujuan tidak valid.',
+                'error' => $error,
             ];
         }
 
@@ -284,6 +305,8 @@ TEXT;
             ]);
 
             if ($response->successful()) {
+                $this->recordNotificationLog($normalized, $message, true, $response->status(), null, $context);
+
                 return [
                     'ok' => true,
                     'status' => $response->status(),
@@ -311,12 +334,16 @@ TEXT;
                 'error' => $errorMessage,
             ]);
 
+            $this->recordNotificationLog($normalized, $message, false, $response->status(), $errorMessage, $context);
+
             return [
                 'ok' => false,
                 'status' => $response->status(),
                 'error' => $errorMessage,
             ];
         } catch (Throwable $e) {
+            $errorMessage = 'Tidak dapat terhubung ke server GOWA: '.$e->getMessage();
+
             Log::warning('Gagal mengirim pesan WhatsApp melalui GOWA.', [
                 'endpoint' => $endpoint,
                 'recipient' => $normalized,
@@ -324,11 +351,74 @@ TEXT;
                 'error' => $e->getMessage(),
             ]);
 
+            $this->recordNotificationLog($normalized, $message, false, null, $errorMessage, $context);
+
             return [
                 'ok' => false,
                 'status' => null,
-                'error' => 'Tidak dapat terhubung ke server GOWA: '.$e->getMessage(),
+                'error' => $errorMessage,
             ];
+        }
+    }
+
+    /**
+     * @param  array{
+     *     notification_type?: string,
+     *     recipient_name?: string|null,
+     *     triggered_by?: int|null,
+     *     trigger_source?: string,
+     *     skip_log?: bool,
+     * }  $context
+     */
+    private function recordNotificationLog(
+        string $phone,
+        string $message,
+        bool $ok,
+        ?int $httpStatus,
+        ?string $errorMessage,
+        array $context = [],
+    ): void {
+        if (($context['skip_log'] ?? false) === true) {
+            return;
+        }
+
+        try {
+            if (! Schema::hasTable('gowa_notification_logs')) {
+                return;
+            }
+
+            $triggeredBy = isset($context['triggered_by']) && is_numeric($context['triggered_by'])
+                ? (int) $context['triggered_by']
+                : null;
+
+            $triggerSource = (string) ($context['trigger_source'] ?? (
+                $triggeredBy !== null
+                    ? GowaNotificationLog::SOURCE_MANUAL
+                    : GowaNotificationLog::SOURCE_SYSTEM
+            ));
+
+            $recipientName = isset($context['recipient_name']) && trim((string) $context['recipient_name']) !== ''
+                ? mb_substr(trim((string) $context['recipient_name']), 0, 191)
+                : null;
+
+            GowaNotificationLog::create([
+                'notification_type' => mb_substr((string) ($context['notification_type'] ?? GowaNotificationLog::TYPE_GENERAL), 0, 40),
+                'recipient_name' => $recipientName,
+                'phone' => mb_substr(trim($phone), 0, 80),
+                'message' => $message,
+                'status' => $ok ? GowaNotificationLog::STATUS_SENT : GowaNotificationLog::STATUS_FAILED,
+                'http_status' => $httpStatus,
+                'error_message' => $errorMessage,
+                'triggered_by' => $triggeredBy,
+                'trigger_source' => mb_substr($triggerSource, 0, 40),
+                'sent_at' => $ok ? now() : null,
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('Gagal mencatat riwayat pengiriman notifikasi GOWA.', [
+                'phone' => $phone,
+                'type' => $context['notification_type'] ?? GowaNotificationLog::TYPE_GENERAL,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 
@@ -381,7 +471,12 @@ TEXT;
                 Sleep::for(self::INTER_RECIPIENT_DELAY_SECONDS)->seconds();
             }
 
-            $result = $this->sendMessage($recipient, $message);
+            $result = $this->sendMessage($recipient, $message, [
+                'notification_type' => GowaNotificationLog::TYPE_CLAIM_NEW,
+                'recipient_name' => 'Admin Bidang ('.($claim->perpustakaan?->nama ?? 'Klaim Baru').')',
+                'triggered_by' => $claim->user_id,
+                'trigger_source' => GowaNotificationLog::SOURCE_SYSTEM,
+            ]);
             $lastRecipient = $recipient;
 
             if ($result['ok']) {
