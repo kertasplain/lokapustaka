@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\MitraActivationLog;
 use App\Models\User;
 use App\Services\GowaNotificationService;
 use Closure;
@@ -177,7 +178,7 @@ class MitraActivationController extends Controller
             $user->forceFill(['whatsapp_number' => $normalized])->save();
         }
 
-        $result = $gowa->sendMitraActivationLink($user);
+        $result = $gowa->sendMitraActivationLink($user, MitraActivationLog::TRIGGER_RESEND);
 
         if ($result['ok']) {
             return redirect()->route('verification.notice')

@@ -36,7 +36,7 @@ class InlisliteReminderController extends Controller
         $logs = InlisliteReminderLog::query()
             ->with('triggeredBy:id,name')
             ->latest('id')
-            ->limit(20)
+            ->limit(40)
             ->get()
             ->map(function (InlisliteReminderLog $log): array {
                 $errorMessage = $log->error_message;
@@ -46,6 +46,8 @@ class InlisliteReminderController extends Controller
 
                 return [
                     'id' => $log->id,
+                    'notification_type' => $log->notification_type ?: InlisliteReminderLog::TYPE_DUE_REMINDER,
+                    'type_label' => $log->typeLabel(),
                     'due_date' => $log->due_date?->format('Y-m-d'),
                     'member_no' => $log->member_no,
                     'member_name' => $log->member_name,
@@ -66,16 +68,23 @@ class InlisliteReminderController extends Controller
         $adminBidangRecipientsCount = count($this->gowaNotifier->parseRecipients($gowa['admin_bidang_phones']));
         $lastHeartbeat = Cache::get('scheduler:last_heartbeat_at');
 
+        $interval = max(1, (int) ($config['sync_interval_minutes'] ?? 10));
+        $nowWib = now('Asia/Jakarta');
+        $minutesUntilNext = $interval - ($nowWib->minute % $interval);
+        $nextSyncAt = $nowWib->copy()->addMinutes($minutesUntilNext)->startOfMinute()->format('d M Y H:i');
+
         return Inertia::render('Superadmin/Inlislite/Index', [
             'inlislite' => $this->settings->forFrontend(),
             'schedulerStatus' => [
                 'active' => is_string($lastHeartbeat) && $lastHeartbeat !== '',
                 'last_heartbeat_at' => is_string($lastHeartbeat) ? $lastHeartbeat : '',
+                'next_sync_at' => $nextSyncAt,
             ],
             'gowaReady' => $gowa['base_url'] !== '',
             'gowaPhone' => $gowa['account_phone'],
             'adminBidangRecipientsCount' => $adminBidangRecipientsCount,
             'defaultDueDate' => now('Asia/Jakarta')->addDays($config['days_before'])->format('Y-m-d'),
+            'todayDate' => $nowWib->format('Y-m-d'),
             'targetPerpustakaan' => $resolvedTarget ? [
                 'id' => $resolvedTarget->id,
                 'npp' => $resolvedTarget->npp,
@@ -123,6 +132,43 @@ class InlisliteReminderController extends Controller
             : null;
 
         $result = $this->service->sendDueReminders(
+            $request->user(),
+            $targetDate,
+            (bool) ($validated['force'] ?? false),
+        );
+
+        return redirect()->route('superadmin.inlislite.edit')
+            ->with($result['ok'] ? 'success' : 'error', $result['message']);
+    }
+
+    public function previewCirculation(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'type' => ['required', 'in:loan,return'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $targetDate = ! empty($validated['date'])
+            ? Carbon::createFromFormat('Y-m-d', $validated['date'], 'Asia/Jakarta')
+            : null;
+
+        return response()->json($this->service->fetchCirculationEvents($validated['type'], $targetDate));
+    }
+
+    public function sendCirculation(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'type' => ['required', 'in:loan,return'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'force' => ['nullable', 'boolean'],
+        ]);
+
+        $targetDate = ! empty($validated['date'])
+            ? Carbon::createFromFormat('Y-m-d', $validated['date'], 'Asia/Jakarta')
+            : null;
+
+        $result = $this->service->sendCirculationNotifications(
+            $validated['type'],
             $request->user(),
             $targetDate,
             (bool) ($validated['force'] ?? false),

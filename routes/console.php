@@ -23,7 +23,13 @@ Schedule::command('inlislite:send-reminders --scheduled')
     ->runInBackground();
 
 Schedule::command('inlislite:sync-library-data --scheduled')
-    ->everyThirtyMinutes()
+    ->everyMinute()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->runInBackground();
+
+Schedule::command('inlislite:send-circulation-notifications --scheduled')
+    ->everyMinute()
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->runInBackground();

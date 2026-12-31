@@ -142,12 +142,15 @@ Route::middleware([
         Route::get('/gowa/status', [SuperadminGowaSettingController::class, 'status'])->name('gowa.status');
         Route::post('/gowa/check-status', [SuperadminGowaSettingController::class, 'checkStatus'])->name('gowa.check-status');
         Route::post('/gowa/test', [SuperadminGowaSettingController::class, 'test'])->name('gowa.test');
+        Route::post('/gowa/activation-logs/{user}/resend', [SuperadminGowaSettingController::class, 'resendActivation'])->name('gowa.activation-resend');
 
         Route::get('/inlislite', [SuperadminInlisliteReminderController::class, 'edit'])->name('inlislite.edit');
         Route::put('/inlislite', [SuperadminInlisliteReminderController::class, 'update'])->name('inlislite.update');
         Route::post('/inlislite/test-connection', [SuperadminInlisliteReminderController::class, 'testConnection'])->name('inlislite.test-connection');
         Route::post('/inlislite/preview', [SuperadminInlisliteReminderController::class, 'preview'])->name('inlislite.preview');
         Route::post('/inlislite/send', [SuperadminInlisliteReminderController::class, 'send'])->name('inlislite.send');
+        Route::post('/inlislite/circulation/preview', [SuperadminInlisliteReminderController::class, 'previewCirculation'])->name('inlislite.circulation.preview');
+        Route::post('/inlislite/circulation/send', [SuperadminInlisliteReminderController::class, 'sendCirculation'])->name('inlislite.circulation.send');
         Route::post('/inlislite/sync-data', [SuperadminInlisliteReminderController::class, 'syncData'])->name('inlislite.sync-data');
         Route::post('/inlislite/send-daily-report', [SuperadminInlisliteReminderController::class, 'sendDailyReport'])->name('inlislite.send-daily-report');
 

@@ -14,6 +14,49 @@ class InlisliteSettingService
 
     public const CACHE_KEY = 'inlislite:settings';
 
+    /**
+     * @var list<int>
+     */
+    public const ALLOWED_SYNC_INTERVALS = [5, 10, 15, 30, 60];
+
+    public const DEFAULT_LOAN_TEMPLATE = <<<'TEXT'
+📖 *Notifikasi Buku Terpinjam — {nama_instansi}*
+
+{salam_waktu}, *{nama_anggota}*! 👋
+_(No. Anggota: {nomor_anggota})_
+
+Terima kasih telah meminjam buku di perpustakaan kami pada *{hari_transaksi}*! 😊 Berikut rincian *{jumlah_buku} buku terpinjam*:
+
+{daftar_buku}
+
+📅 Batas waktu pengembalian: *{tanggal_jatuh_tempo}*
+
+Selamat membaca dan semoga bermanfaat! ✨
+Salam Literasi! 🌟
+*Bidang Perpustakaan — {nama_instansi}*
+📍 {alamat_perpustakaan}
+
+_Simpan pesan ini sebagai bukti pengingat peminjaman Anda. 🙏_
+TEXT;
+
+    public const DEFAULT_RETURN_TEMPLATE = <<<'TEXT'
+✅ *Notifikasi Buku Kembali — {nama_instansi}*
+
+{salam_waktu}, *{nama_anggota}*! 👋
+_(No. Anggota: {nomor_anggota})_
+
+Terima kasih telah mengembalikan buku pada *{hari_transaksi}*! 🙌 Berikut rincian *{jumlah_buku} buku kembali* yang telah kami terima:
+
+{daftar_buku}
+
+Kami tunggu kunjungan Anda berikutnya untuk menjelajahi koleksi menarik lainnya! 📚✨
+Salam Literasi! 🌟
+*Bidang Perpustakaan — {nama_instansi}*
+📍 {alamat_perpustakaan}
+
+_Terima kasih telah menjaga koleksi perpustakaan dengan baik! 🙏_
+TEXT;
+
     public const DEFAULT_TEMPLATE = <<<'TEXT'
 📚 *Pengingat Pengembalian Buku — {nama_instansi}*
 
@@ -72,10 +115,15 @@ TEXT;
         'inlislite_mysql_binary' => 'mysql',
         'inlislite_message_template' => self::DEFAULT_TEMPLATE,
         'inlislite_sync_enabled' => '0',
+        'inlislite_sync_interval_minutes' => '10',
         'inlislite_target_perpustakaan_id' => '',
         'inlislite_sync_months' => '12',
         'inlislite_last_synced_at' => '',
         'inlislite_last_sync_summary' => '',
+        'inlislite_loan_notif_enabled' => '1',
+        'inlislite_loan_notif_template' => self::DEFAULT_LOAN_TEMPLATE,
+        'inlislite_return_notif_enabled' => '1',
+        'inlislite_return_notif_template' => self::DEFAULT_RETURN_TEMPLATE,
         'inlislite_daily_report_enabled' => '1',
         'inlislite_daily_report_time' => '15:30',
         'inlislite_daily_report_template' => self::DEFAULT_DAILY_REPORT_TEMPLATE,
@@ -264,6 +312,21 @@ TEXT;
             $dailyReportTemplate = self::DEFAULT_DAILY_REPORT_TEMPLATE;
         }
 
+        $syncIntervalMinutes = (int) ($raw['inlislite_sync_interval_minutes'] ?? 10);
+        if (! in_array($syncIntervalMinutes, self::ALLOWED_SYNC_INTERVALS, true)) {
+            $syncIntervalMinutes = 10;
+        }
+
+        $loanTemplate = trim((string) ($raw['inlislite_loan_notif_template'] ?? ''));
+        if ($loanTemplate === '') {
+            $loanTemplate = self::DEFAULT_LOAN_TEMPLATE;
+        }
+
+        $returnTemplate = trim((string) ($raw['inlislite_return_notif_template'] ?? ''));
+        if ($returnTemplate === '') {
+            $returnTemplate = self::DEFAULT_RETURN_TEMPLATE;
+        }
+
         return [
             'enabled' => ($raw['inlislite_enabled'] ?? '0') === '1',
             'send_time' => $sendTime,
@@ -284,10 +347,15 @@ TEXT;
             'message_template' => $template,
             'is_configured' => $isConfigured,
             'sync_enabled' => ($raw['inlislite_sync_enabled'] ?? '0') === '1',
+            'sync_interval_minutes' => $syncIntervalMinutes,
             'target_perpustakaan_id' => $targetPerpustakaanId,
             'sync_months' => $syncMonths,
             'last_synced_at' => trim((string) ($raw['inlislite_last_synced_at'] ?? '')),
             'last_sync_summary' => $lastSyncSummary,
+            'loan_notif_enabled' => ($raw['inlislite_loan_notif_enabled'] ?? '0') === '1',
+            'loan_notif_template' => $loanTemplate,
+            'return_notif_enabled' => ($raw['inlislite_return_notif_enabled'] ?? '0') === '1',
+            'return_notif_template' => $returnTemplate,
             'daily_report_enabled' => ($raw['inlislite_daily_report_enabled'] ?? '1') === '1',
             'daily_report_time' => $dailyReportTime,
             'daily_report_template' => $dailyReportTemplate,
@@ -325,10 +393,18 @@ TEXT;
             'inlislite_days_before' => $config['days_before'],
             'inlislite_message_template' => $config['message_template'],
             'inlislite_sync_enabled' => $config['sync_enabled'],
+            'inlislite_sync_interval_minutes' => $config['sync_interval_minutes'],
+            'allowed_sync_intervals' => self::ALLOWED_SYNC_INTERVALS,
             'inlislite_target_perpustakaan_id' => $config['target_perpustakaan_id'],
             'inlislite_sync_months' => $config['sync_months'],
             'last_synced_at' => $config['last_synced_at'],
             'last_sync_summary' => $config['last_sync_summary'],
+            'inlislite_loan_notif_enabled' => $config['loan_notif_enabled'],
+            'inlislite_loan_notif_template' => $config['loan_notif_template'],
+            'default_loan_template' => self::DEFAULT_LOAN_TEMPLATE,
+            'inlislite_return_notif_enabled' => $config['return_notif_enabled'],
+            'inlislite_return_notif_template' => $config['return_notif_template'],
+            'default_return_template' => self::DEFAULT_RETURN_TEMPLATE,
             'has_ssh_host' => $config['ssh_host'] !== '',
             'ssh_host_in_env' => $envSshHost !== '',
             'has_ssh_username' => $config['ssh_username'] !== '',
@@ -428,6 +504,27 @@ TEXT;
 
         if (array_key_exists('inlislite_sync_enabled', $data)) {
             $values['inlislite_sync_enabled'] = filter_var($data['inlislite_sync_enabled'], FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+        }
+
+        if (array_key_exists('inlislite_sync_interval_minutes', $data)) {
+            $interval = (int) ($data['inlislite_sync_interval_minutes'] ?? 10);
+            $values['inlislite_sync_interval_minutes'] = (string) (in_array($interval, self::ALLOWED_SYNC_INTERVALS, true) ? $interval : 10);
+        }
+
+        if (array_key_exists('inlislite_loan_notif_enabled', $data)) {
+            $values['inlislite_loan_notif_enabled'] = filter_var($data['inlislite_loan_notif_enabled'], FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+        }
+
+        if (array_key_exists('inlislite_loan_notif_template', $data)) {
+            $values['inlislite_loan_notif_template'] = trim((string) ($data['inlislite_loan_notif_template'] ?? '')) ?: self::DEFAULT_LOAN_TEMPLATE;
+        }
+
+        if (array_key_exists('inlislite_return_notif_enabled', $data)) {
+            $values['inlislite_return_notif_enabled'] = filter_var($data['inlislite_return_notif_enabled'], FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+        }
+
+        if (array_key_exists('inlislite_return_notif_template', $data)) {
+            $values['inlislite_return_notif_template'] = trim((string) ($data['inlislite_return_notif_template'] ?? '')) ?: self::DEFAULT_RETURN_TEMPLATE;
         }
 
         if (array_key_exists('inlislite_target_perpustakaan_id', $data)) {

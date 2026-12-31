@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\MitraActivationLog;
 use App\Models\PerpustakaanClaimRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Sleep;
 use Throwable;
@@ -113,27 +115,50 @@ TEXT;
     /**
      * @return array{ok: bool, skipped: bool, status: int|null, error: string|null, url: string|null}
      */
-    public function sendMitraActivationLink(User $user): array
+    public function sendMitraActivationLink(User $user, string $triggerType = MitraActivationLog::TRIGGER_REGISTER): array
     {
         $config = $this->settings->config();
+        $rawPhone = trim((string) ($user->whatsapp_number ?? ''));
+        $phone = $this->normalizePhoneNumber($rawPhone);
 
         if (! $config['enabled'] || $config['base_url'] === '') {
+            $error = 'Layanan WhatsApp GOWA belum diaktifkan. Hubungi administrator untuk mengaktifkan akun.';
+
+            $this->recordActivationLog(
+                $user,
+                $phone ?? $rawPhone,
+                $triggerType,
+                MitraActivationLog::STATUS_SKIPPED,
+                null,
+                $error,
+            );
+
             return [
                 'ok' => false,
                 'skipped' => true,
                 'status' => null,
-                'error' => 'Layanan WhatsApp GOWA belum diaktifkan. Hubungi administrator untuk mengaktifkan akun.',
+                'error' => $error,
                 'url' => null,
             ];
         }
 
-        $phone = $this->normalizePhoneNumber((string) ($user->whatsapp_number ?? ''));
         if ($phone === null) {
+            $error = 'Nomor WhatsApp tidak valid.';
+
+            $this->recordActivationLog(
+                $user,
+                $rawPhone,
+                $triggerType,
+                MitraActivationLog::STATUS_FAILED,
+                null,
+                $error,
+            );
+
             return [
                 'ok' => false,
                 'skipped' => false,
                 'status' => null,
-                'error' => 'Nomor WhatsApp tidak valid.',
+                'error' => $error,
                 'url' => null,
             ];
         }
@@ -144,6 +169,15 @@ TEXT;
         $message = $this->formatMitraActivationMessage($user, $url);
         $result = $this->sendMessage($phone, $message);
 
+        $this->recordActivationLog(
+            $user,
+            $phone,
+            $triggerType,
+            $result['ok'] ? MitraActivationLog::STATUS_SENT : MitraActivationLog::STATUS_FAILED,
+            $result['status'],
+            $result['error'],
+        );
+
         return [
             'ok' => $result['ok'],
             'skipped' => false,
@@ -151,6 +185,38 @@ TEXT;
             'error' => $result['error'],
             'url' => $url,
         ];
+    }
+
+    private function recordActivationLog(
+        User $user,
+        string $phone,
+        string $triggerType,
+        string $status,
+        ?int $httpStatus = null,
+        ?string $errorMessage = null,
+    ): void {
+        try {
+            if (! Schema::hasTable('mitra_activation_logs')) {
+                return;
+            }
+
+            MitraActivationLog::create([
+                'user_id' => $user->id,
+                'user_name' => (string) $user->name,
+                'user_email' => (string) $user->email,
+                'phone' => mb_substr(trim($phone), 0, 40),
+                'trigger_type' => $triggerType,
+                'status' => $status,
+                'http_status' => $httpStatus,
+                'error_message' => $errorMessage,
+                'sent_at' => $status === MitraActivationLog::STATUS_SENT ? now() : null,
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('Gagal mencatat riwayat pengiriman link aktivasi WhatsApp.', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**

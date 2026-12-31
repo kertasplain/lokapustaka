@@ -1,6 +1,6 @@
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
@@ -14,15 +14,100 @@ const props = defineProps({
         type: Object,
         default: () => ({}),
     },
+    activationLogs: {
+        type: Object,
+        default: () => ({ data: [], links: [], from: null, to: null, total: 0 }),
+    },
+    activationStats: {
+        type: Object,
+        default: () => ({ total: 0, sent: 0, failed: 0, skipped: 0 }),
+    },
+    logFilters: {
+        type: Object,
+        default: () => ({ search: '', status: '', tab: '' }),
+    },
 });
 
-const activeTab = ref('koneksi');
+const initialTab = props.logFilters?.tab === 'riwayat'
+    || props.logFilters?.search
+    || props.logFilters?.status
+    ? 'riwayat'
+    : 'koneksi';
 
-const tabs = [
+const activeTab = ref(initialTab);
+
+const tabs = computed(() => [
     { id: 'koneksi', label: 'Koneksi & Akun WA' },
     { id: 'penerima', label: 'Penerima & Template' },
     { id: 'uji', label: 'Uji Coba Kirim' },
-];
+    { id: 'riwayat', label: 'Riwayat Link Aktivasi', count: Number(props.activationStats?.total ?? 0) },
+]);
+
+const logSearch = ref(props.logFilters?.search ?? '');
+const logStatus = ref(props.logFilters?.status ?? '');
+const resendingUserId = ref(null);
+
+watch(() => props.logFilters, (val) => {
+    logSearch.value = val?.search ?? '';
+    logStatus.value = val?.status ?? '';
+    if (val?.tab === 'riwayat') {
+        activeTab.value = 'riwayat';
+    }
+});
+
+const applyLogFilters = () => {
+    router.get(
+        route('superadmin.gowa.edit'),
+        {
+            tab: 'riwayat',
+            log_search: logSearch.value || undefined,
+            log_status: logStatus.value || undefined,
+        },
+        {
+            preserveScroll: true,
+            preserveState: true,
+        },
+    );
+};
+
+const resetLogFilters = () => {
+    logSearch.value = '';
+    logStatus.value = '';
+    applyLogFilters();
+};
+
+const resendActivation = (log) => {
+    if (!log?.user_id || resendingUserId.value !== null) {
+        return;
+    }
+
+    resendingUserId.value = log.user_id;
+    router.post(
+        route('superadmin.gowa.activation-resend', log.user_id),
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                resendingUserId.value = null;
+            },
+        },
+    );
+};
+
+const logStatusBadgeClass = (status) => {
+    switch (status) {
+        case 'sent':
+            return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300';
+        case 'failed':
+            return 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300';
+        case 'skipped':
+            return 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300';
+        default:
+            return 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300';
+    }
+};
+
+const formatNumber = (val) => Number(val ?? 0).toLocaleString('id-ID');
 
 const tabButtonClass = (id) =>
     activeTab.value === id
@@ -233,6 +318,15 @@ const submitTest = () => {
                             @click="activeTab = tab.id"
                         >
                             <span>{{ tab.label }}</span>
+                            <span
+                                v-if="tab.count > 0"
+                                class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums"
+                                :class="activeTab === tab.id
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'"
+                            >
+                                {{ formatNumber(tab.count) }}
+                            </span>
                         </button>
                     </nav>
                 </div>
@@ -577,6 +671,210 @@ const submitTest = () => {
                             </PrimaryButton>
                         </div>
                     </form>
+                </section>
+
+                <!-- TAB 4: Riwayat Pengiriman Link Aktivasi -->
+                <section
+                    v-show="activeTab === 'riwayat'"
+                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                >
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+                        <h3 class="text-base font-bold text-[#082558] dark:text-white">
+                            Riwayat Pengiriman Link Aktivasi Mitra
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                            Pantau status pengiriman tautan aktivasi WhatsApp saat pendaftaran baru, kirim ulang oleh mitra, atau kirim ulang oleh admin.
+                        </p>
+                    </div>
+
+                    <div class="p-6 space-y-5">
+                        <!-- Summary KPI Cards -->
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div class="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
+                                <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Total Pengiriman</div>
+                                <div class="mt-1 text-2xl font-extrabold tabular-nums text-[#082558] dark:text-white">
+                                    {{ formatNumber(activationStats.total) }}
+                                </div>
+                            </div>
+                            <div class="rounded-xl border border-emerald-200/70 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5">
+                                <div class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">Terkirim</div>
+                                <div class="mt-1 text-2xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">
+                                    {{ formatNumber(activationStats.sent) }}
+                                </div>
+                            </div>
+                            <div class="rounded-xl border border-rose-200/70 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-3.5">
+                                <div class="text-[11px] font-semibold text-rose-700 dark:text-rose-300">Gagal</div>
+                                <div class="mt-1 text-2xl font-extrabold tabular-nums text-rose-700 dark:text-rose-300">
+                                    {{ formatNumber(activationStats.failed) }}
+                                </div>
+                            </div>
+                            <div class="rounded-xl border border-amber-200/70 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 p-3.5">
+                                <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-300">Dilewati</div>
+                                <div class="mt-1 text-2xl font-extrabold tabular-nums text-amber-700 dark:text-amber-300">
+                                    {{ formatNumber(activationStats.skipped) }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Filter Toolbar -->
+                        <form class="flex flex-col sm:flex-row gap-2.5" @submit.prevent="applyLogFilters">
+                            <div class="relative flex-1">
+                                <svg class="size-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                    <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
+                                </svg>
+                                <input
+                                    v-model="logSearch"
+                                    type="text"
+                                    placeholder="Cari nama, email, atau nomor WhatsApp..."
+                                    class="w-full rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:border-[#1352B8] focus:ring-[#1352B8] ps-9 py-2"
+                                >
+                            </div>
+                            <select
+                                v-model="logStatus"
+                                class="rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-[#1352B8] focus:ring-[#1352B8] py-2 sm:w-44"
+                            >
+                                <option value="">Semua Status Kirim</option>
+                                <option value="sent">Terkirim</option>
+                                <option value="failed">Gagal</option>
+                                <option value="skipped">Dilewati</option>
+                            </select>
+                            <div class="flex items-center gap-2">
+                                <PrimaryButton type="submit" class="!py-2 !px-4 !text-xs">
+                                    Filter
+                                </PrimaryButton>
+                                <SecondaryButton
+                                    v-if="logSearch || logStatus"
+                                    type="button"
+                                    class="!py-2 !px-3 !text-xs"
+                                    @click="resetLogFilters"
+                                >
+                                    Reset
+                                </SecondaryButton>
+                            </div>
+                        </form>
+
+                        <!-- Empty State -->
+                        <div
+                            v-if="!activationLogs.data || activationLogs.data.length === 0"
+                            class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/30 p-10 text-center text-xs text-slate-500 dark:text-slate-400"
+                        >
+                            Belum ada riwayat pengiriman tautan aktivasi WhatsApp.
+                        </div>
+
+                        <!-- Table -->
+                        <div v-else class="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
+                            <table class="min-w-full divide-y divide-slate-200/80 dark:divide-slate-800 text-xs">
+                                <thead class="bg-slate-50 dark:bg-slate-800/70">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Waktu</th>
+                                        <th class="px-4 py-3 text-left font-bold text-slate-500 dark:text-slate-400">Pendaftar</th>
+                                        <th class="px-4 py-3 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Nomor WhatsApp</th>
+                                        <th class="px-4 py-3 text-left font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Pemicu</th>
+                                        <th class="px-4 py-3 text-center font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status Kirim</th>
+                                        <th class="px-4 py-3 text-center font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Status Akun</th>
+                                        <th class="px-4 py-3 text-left font-bold text-slate-500 dark:text-slate-400">Keterangan</th>
+                                        <th class="px-4 py-3 text-right font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                                    <tr
+                                        v-for="log in activationLogs.data"
+                                        :key="log.id"
+                                        class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition"
+                                    >
+                                        <td class="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-300 tabular-nums">
+                                            {{ log.sent_at || log.created_at || '-' }}
+                                        </td>
+                                        <td class="px-4 py-3 min-w-[180px]">
+                                            <div class="font-bold text-slate-900 dark:text-white">{{ log.user_name }}</div>
+                                            <div class="text-[11px] text-slate-500 dark:text-slate-400 break-all">{{ log.user_email }}</div>
+                                        </td>
+                                        <td class="px-4 py-3 whitespace-nowrap font-mono text-slate-700 dark:text-slate-200">
+                                            {{ log.phone || '-' }}
+                                        </td>
+                                        <td class="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                                            {{ log.trigger_label }}
+                                        </td>
+                                        <td class="px-4 py-3 text-center whitespace-nowrap">
+                                            <span
+                                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset"
+                                                :class="logStatusBadgeClass(log.status)"
+                                            >
+                                                {{ log.status_label }}
+                                            </span>
+                                        </td>
+                                        <td class="px-4 py-3 text-center whitespace-nowrap">
+                                            <span
+                                                v-if="!log.user_exists"
+                                                class="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400"
+                                            >
+                                                Akun Dihapus
+                                            </span>
+                                            <span
+                                                v-else-if="log.user_verified"
+                                                class="inline-flex items-center rounded-full bg-teal-50 dark:bg-teal-950/60 px-2 py-0.5 text-[10px] font-bold text-teal-700 dark:text-teal-300 ring-1 ring-inset ring-teal-600/20"
+                                            >
+                                                Sudah Aktif
+                                            </span>
+                                            <span
+                                                v-else
+                                                class="inline-flex items-center rounded-full bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-600/20"
+                                            >
+                                                Belum Aktif
+                                            </span>
+                                        </td>
+                                        <td class="px-4 py-3 max-w-[240px] text-[11px] text-slate-600 dark:text-slate-300">
+                                            <span v-if="log.error_message" class="text-rose-600 dark:text-rose-400">{{ log.error_message }}</span>
+                                            <span v-else-if="log.http_status" class="font-mono text-slate-500 dark:text-slate-400">HTTP {{ log.http_status }}</span>
+                                            <span v-else class="text-slate-400">&mdash;</span>
+                                        </td>
+                                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                                            <button
+                                                v-if="log.can_resend"
+                                                type="button"
+                                                class="inline-flex items-center rounded-lg bg-[#1352B8] hover:bg-[#0B3B8C] px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm transition disabled:opacity-50"
+                                                :disabled="resendingUserId === log.user_id"
+                                                @click="resendActivation(log)"
+                                            >
+                                                {{ resendingUserId === log.user_id ? 'Mengirim...' : 'Kirim Ulang' }}
+                                            </button>
+                                            <span v-else class="text-[11px] text-slate-400">&mdash;</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Pagination -->
+                        <div
+                            v-if="activationLogs.links && activationLogs.links.length > 3"
+                            class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2"
+                        >
+                            <div class="text-xs text-slate-500 dark:text-slate-400">
+                                Menampilkan {{ activationLogs.from ?? 0 }}&ndash;{{ activationLogs.to ?? 0 }} dari {{ formatNumber(activationLogs.total ?? 0) }} riwayat
+                            </div>
+                            <div class="flex flex-wrap gap-1">
+                                <template v-for="(link, idx) in activationLogs.links" :key="idx">
+                                    <Link
+                                        v-if="link.url"
+                                        :href="link.url"
+                                        preserve-scroll
+                                        preserve-state
+                                        class="px-3 py-1.5 text-xs font-medium rounded-lg border transition"
+                                        :class="link.active
+                                            ? 'bg-[#1352B8] text-white border-[#1352B8]'
+                                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'"
+                                        v-html="link.label"
+                                    />
+                                    <span
+                                        v-else
+                                        class="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 text-slate-400"
+                                        v-html="link.label"
+                                    />
+                                </template>
+                            </div>
+                        </div>
+                    </div>
                 </section>
             </div>
         </div>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\MitraActivationLog;
 use App\Models\User;
 use App\Services\GowaNotificationService;
 use App\Services\GowaSettingService;
@@ -309,4 +310,93 @@ test('resend endpoint updates whatsapp number and surfaces gowa http 400 error',
 
     expect($user->fresh()->whatsapp_number)->toBe('6281299998888');
     Http::assertSentCount(2);
+
+    $logs = MitraActivationLog::query()->where('user_id', $user->id)->orderBy('id')->get();
+    expect($logs)->toHaveCount(2);
+    expect($logs[0]->trigger_type)->toBe(MitraActivationLog::TRIGGER_RESEND);
+    expect($logs[0]->status)->toBe(MitraActivationLog::STATUS_FAILED);
+    expect($logs[0]->http_status)->toBe(400);
+    expect($logs[0]->error_message)->toBe('Nomor tidak ada di Whatsapp');
+    expect($logs[1]->trigger_type)->toBe(MitraActivationLog::TRIGGER_RESEND);
+    expect($logs[1]->status)->toBe(MitraActivationLog::STATUS_SENT);
+    expect($logs[1]->http_status)->toBe(200);
+});
+
+test('gowa settings page displays activation history logs with filters and admin resend', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+    enableGowaForActivation();
+
+    Http::fake([
+        'http://gowa.internal:3000/send/message' => Http::response(['code' => 'SUCCESS'], 200),
+    ]);
+
+    $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
+    $adminBidang = User::where('email', 'bidang.perpustakaan@sitemo.test')->firstOrFail();
+
+    // Register triggers 'register' -> 'sent' log
+    $this->post('/register', [
+        'name' => 'Mitra Log Sent',
+        'email' => 'log.sent@example.com',
+        'whatsapp_number' => '081211112222',
+        'terms' => true,
+    ])->assertRedirect(route('verification.notice'));
+
+    $mitra = User::where('email', 'log.sent@example.com')->firstOrFail();
+    expect(MitraActivationLog::where('user_id', $mitra->id)->where('trigger_type', 'register')->where('status', 'sent')->exists())->toBeTrue();
+
+    // Disable GOWA -> skipped log
+    app(GowaSettingService::class)->update([
+        'gowa_enabled' => false,
+        'gowa_base_url' => 'http://gowa.internal:3000',
+    ]);
+    $skippedUser = User::factory()->mitra()->unverified()->create([
+        'name' => 'MITRA SKIPPED',
+        'email' => 'skipped@example.com',
+        'whatsapp_number' => '6281200001111',
+    ]);
+    $skippedUser->assignRole(UserRole::Mitra->value);
+    app(GowaNotificationService::class)->sendMitraActivationLink($skippedUser, MitraActivationLog::TRIGGER_REGISTER);
+
+    expect(MitraActivationLog::where('user_id', $skippedUser->id)->where('status', 'skipped')->exists())->toBeTrue();
+
+    // Re-enable GOWA for admin resend
+    enableGowaForActivation();
+
+    // Non-superadmin cannot resend from superadmin endpoint
+    $this->flushSession();
+    $this->actingAs($adminBidang, 'sanctum')
+        ->post(route('superadmin.gowa.activation-resend', $mitra))
+        ->assertForbidden();
+
+    // Superadmin views history & stats
+    $this->flushSession();
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('superadmin.gowa.edit', ['tab' => 'riwayat']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Superadmin/Gowa/Index')
+            ->where('activationStats.total', 2)
+            ->where('activationStats.sent', 1)
+            ->where('activationStats.skipped', 1)
+            ->has('activationLogs.data', 2)
+            ->where('logFilters.tab', 'riwayat')
+        );
+
+    // Superadmin filters by status & search
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('superadmin.gowa.edit', ['tab' => 'riwayat', 'log_status' => 'skipped', 'log_search' => 'skipped']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('activationLogs.data', 1)
+            ->where('activationLogs.data.0.user_email', 'skipped@example.com')
+            ->where('activationLogs.data.0.can_resend', true)
+        );
+
+    // Superadmin resends activation link -> logs trigger_type 'admin'
+    $this->actingAs($superadmin, 'sanctum')
+        ->post(route('superadmin.gowa.activation-resend', $mitra))
+        ->assertRedirect(route('superadmin.gowa.edit', ['tab' => 'riwayat']))
+        ->assertSessionHas('success');
+
+    expect(MitraActivationLog::where('user_id', $mitra->id)->where('trigger_type', 'admin')->where('status', 'sent')->exists())->toBeTrue();
 });

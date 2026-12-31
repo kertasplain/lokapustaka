@@ -701,7 +701,7 @@ test('daily report at 15:30 wib sends today visits loans and registrations to ad
     Carbon::setTestNow();
 });
 
-test('scheduled inlislite sync runs every 30 minutes when enabled', function () {
+test('scheduled inlislite sync runs according to configured interval minutes (default 10 and custom 30)', function () {
     $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
     configureInlislite();
 
@@ -712,10 +712,12 @@ test('scheduled inlislite sync runs every 30 minutes when enabled', function () 
     ]);
 
     $mockSsh = Mockery::mock(InlisliteSshClient::class);
-    $mockSsh->shouldReceive('execute')->times(4)->andReturn(
+    $mockSsh->shouldReceive('execute')->times(6)->andReturn(
         ['ok' => true, 'exit_code' => 0, 'stdout' => "judul_buku\t1000\neksemplar_buku\t2000\n", 'stderr' => '', 'error' => null],
         ['ok' => true, 'exit_code' => 0, 'stdout' => '', 'stderr' => '', 'error' => null],
         ['ok' => true, 'exit_code' => 0, 'stdout' => "judul_buku\t1005\neksemplar_buku\t2010\n", 'stderr' => '', 'error' => null],
+        ['ok' => true, 'exit_code' => 0, 'stdout' => '', 'stderr' => '', 'error' => null],
+        ['ok' => true, 'exit_code' => 0, 'stdout' => "judul_buku\t1010\neksemplar_buku\t2020\n", 'stderr' => '', 'error' => null],
         ['ok' => true, 'exit_code' => 0, 'stdout' => '', 'stderr' => '', 'error' => null],
     );
     $this->app->instance(InlisliteSshClient::class, $mockSsh);
@@ -730,9 +732,24 @@ test('scheduled inlislite sync runs every 30 minutes when enabled', function () 
     Carbon::setTestNow(Carbon::create(2026, 12, 30, 10, 0, 0, 'Asia/Jakarta'));
     $this->artisan('inlislite:sync-library-data', ['--scheduled' => true])->assertSuccessful();
 
-    // sync_enabled = true tapi menit :15 -> dilewati
+    // Default interval 10 menit: menit :07 dilewati, menit :10 jalan
     app(InlisliteSettingService::class)->update([
         'inlislite_sync_enabled' => true,
+        'inlislite_ssh_username' => 'inlislite',
+        'inlislite_db_database' => 'inlislite_v3',
+        'inlislite_db_username' => 'readonly',
+    ]);
+    Carbon::setTestNow(Carbon::create(2026, 12, 30, 10, 7, 0, 'Asia/Jakarta'));
+    $this->artisan('inlislite:sync-library-data', ['--scheduled' => true])->assertSuccessful();
+
+    Carbon::setTestNow(Carbon::create(2026, 12, 30, 10, 10, 0, 'Asia/Jakarta'));
+    $this->artisan('inlislite:sync-library-data', ['--scheduled' => true])->assertSuccessful();
+    expect(Perpustakaan::where('npp', '3308083E1019857')->firstOrFail()->jumlah_judul_buku)->toBe(1000);
+
+    // Custom interval 30 menit: menit :15 dilewati, menit :00 & :30 jalan
+    app(InlisliteSettingService::class)->update([
+        'inlislite_sync_enabled' => true,
+        'inlislite_sync_interval_minutes' => 30,
         'inlislite_ssh_username' => 'inlislite',
         'inlislite_db_database' => 'inlislite_v3',
         'inlislite_db_username' => 'readonly',
@@ -740,15 +757,129 @@ test('scheduled inlislite sync runs every 30 minutes when enabled', function () 
     Carbon::setTestNow(Carbon::create(2026, 12, 30, 10, 15, 0, 'Asia/Jakarta'));
     $this->artisan('inlislite:sync-library-data', ['--scheduled' => true])->assertSuccessful();
 
-    // Menit :00 -> jalan
     Carbon::setTestNow(Carbon::create(2026, 12, 30, 10, 0, 0, 'Asia/Jakarta'));
     $this->artisan('inlislite:sync-library-data', ['--scheduled' => true])->assertSuccessful();
-    expect(Perpustakaan::where('npp', '3308083E1019857')->firstOrFail()->jumlah_judul_buku)->toBe(1000);
+    expect(Perpustakaan::where('npp', '3308083E1019857')->firstOrFail()->jumlah_judul_buku)->toBe(1005);
 
-    // Menit :30 -> jalan
     Carbon::setTestNow(Carbon::create(2026, 12, 30, 10, 30, 0, 'Asia/Jakarta'));
     $this->artisan('inlislite:sync-library-data', ['--scheduled' => true])->assertSuccessful();
-    expect(Perpustakaan::where('npp', '3308083E1019857')->firstOrFail()->jumlah_judul_buku)->toBe(1005);
+    expect(Perpustakaan::where('npp', '3308083E1019857')->firstOrFail()->jumlah_judul_buku)->toBe(1010);
+
+    Carbon::setTestNow();
+});
+
+test('circulation loan and return notifications support preview item deduplication and scheduled command', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+    configureInlislite();
+    configureGowaForReminder();
+    app(InlisliteSettingService::class)->update([
+        'inlislite_sync_interval_minutes' => 10,
+        'inlislite_loan_notif_enabled' => true,
+        'inlislite_return_notif_enabled' => true,
+    ]);
+    $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
+
+    $eventDate = '2026-12-30';
+    $dueDate = '2027-01-06';
+
+    $mockSsh = Mockery::mock(InlisliteSshClient::class);
+    $mockSsh->shouldReceive('execute')->andReturnUsing(function ($cfg, $cmd) use ($eventDate, $dueDate) {
+        static $loanCall = 0;
+
+        if (str_contains($cmd, 'ActualReturn IS NULL')) {
+            $loanCall++;
+            // First two calls: 1 borrowed item (ID 501); later call: adds second borrowed item (ID 502)
+            $stdout = $loanCall <= 2
+                ? "501\tMBR201\tSiti Rahma\t081234567890\tBumi Manusia\tBC501\t{$eventDate}\t{$dueDate}\n"
+                : "501\tMBR201\tSiti Rahma\t081234567890\tBumi Manusia\tBC501\t{$eventDate}\t{$dueDate}\n502\tMBR201\tSiti Rahma\t081234567890\tFilosofi Teras\tBC502\t{$eventDate}\t{$dueDate}\n";
+
+            return ['ok' => true, 'exit_code' => 0, 'stdout' => $stdout, 'stderr' => '', 'error' => null];
+        }
+
+        // Return query
+        $stdout = "601\tMBR202\tDeni Pratama\t081398765432\tLaskar Pelangi\tBC601\t{$eventDate}\t2026-12-23\n";
+
+        return ['ok' => true, 'exit_code' => 0, 'stdout' => $stdout, 'stderr' => '', 'error' => null];
+    });
+    $this->app->instance(InlisliteSshClient::class, $mockSsh);
+
+    Http::fake([
+        'http://gowa.internal:3000/send/message' => Http::response(['code' => 'SUCCESS'], 200),
+    ]);
+    Sleep::fake();
+
+    // Preview loan
+    $this->actingAs($superadmin, 'sanctum')
+        ->postJson(route('superadmin.inlislite.circulation.preview'), [
+            'type' => 'loan',
+            'date' => $eventDate,
+        ])
+        ->assertOk()
+        ->assertJsonPath('ok', true)
+        ->assertJsonPath('total_members', 1)
+        ->assertJsonPath('total_books', 1);
+
+    // Send first loan notification
+    $this->actingAs($superadmin, 'sanctum')
+        ->post(route('superadmin.inlislite.circulation.send'), [
+            'type' => 'loan',
+            'date' => $eventDate,
+        ])
+        ->assertRedirect(route('superadmin.inlislite.edit'))
+        ->assertSessionHas('success');
+
+    expect(InlisliteReminderLog::where('notification_type', 'loan')->where('status', 'sent')->count())->toBe(1);
+
+    // Second loan on same day at arbitrary minute (:13): automatically runs! Only new item 502 should be sent!
+    // Plus return notification runs with 20s delay after the previous member send.
+    Carbon::setTestNow(Carbon::create(2026, 12, 30, 14, 13, 0, 'Asia/Jakarta'));
+    $this->artisan('inlislite:send-circulation-notifications', ['--scheduled' => true])->assertSuccessful();
+
+    $loanLogs = InlisliteReminderLog::where('notification_type', 'loan')->orderBy('id')->get();
+    expect($loanLogs)->toHaveCount(2);
+    expect($loanLogs[1]->loan_item_ids)->toBe('502');
+    expect($loanLogs[1]->books_count)->toBe(1);
+
+    $returnLogs = InlisliteReminderLog::where('notification_type', 'return')->get();
+    expect($returnLogs)->toHaveCount(1);
+    expect($returnLogs[0]->member_no)->toBe('MBR202');
+
+    // Enforce 20-second delay between different members
+    Sleep::assertSequence([
+        Sleep::for(20)->seconds(),
+    ]);
+
+    Http::assertSent(fn (Request $req) => $req['phone'] === '6281234567890'
+        && str_contains($req['message'], 'Filosofi Teras')
+        && ! str_contains($req['message'], 'Bumi Manusia'));
+    Http::assertSent(fn (Request $req) => $req['phone'] === '6281398765432'
+        && str_contains($req['message'], 'Laskar Pelangi'));
+
+    // Re-running with no new items sends 0 additional messages (deduplication)
+    Http::assertSentCount(3);
+    $this->artisan('inlislite:send-circulation-notifications', ['--scheduled' => true])->assertSuccessful();
+    Http::assertSentCount(3);
+
+    // Disabling both toggles skips scheduled run
+    app(InlisliteSettingService::class)->update([
+        'inlislite_loan_notif_enabled' => false,
+        'inlislite_return_notif_enabled' => false,
+    ]);
+    $this->artisan('inlislite:send-circulation-notifications', ['--scheduled' => true])->assertSuccessful();
+    Http::assertSentCount(3);
+
+    // History page exposes notification_type & separate Buku Terpinjam / Buku Kembali labels
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('superadmin.inlislite.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('inlislite.inlislite_sync_interval_minutes', 10)
+            ->has('logs', 3)
+            ->where('logs.0.notification_type', 'return')
+            ->where('logs.0.type_label', 'Buku Kembali')
+            ->where('logs.1.notification_type', 'loan')
+            ->where('logs.1.type_label', 'Buku Terpinjam')
+        );
 
     Carbon::setTestNow();
 });
