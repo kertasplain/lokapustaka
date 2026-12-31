@@ -20,6 +20,7 @@ use App\Http\Controllers\Superadmin\AdminBidangController as SuperadminAdminBida
 use App\Http\Controllers\Superadmin\DashboardController as SuperadminDashboardController;
 use App\Http\Controllers\Superadmin\GoogleAuthSettingController as SuperadminGoogleAuthSettingController;
 use App\Http\Controllers\Superadmin\GowaSettingController as SuperadminGowaSettingController;
+use App\Http\Controllers\Superadmin\HcaptchaSettingController as SuperadminHcaptchaSettingController;
 use App\Http\Controllers\Superadmin\InlisliteReminderController as SuperadminInlisliteReminderController;
 use App\Http\Controllers\Superadmin\KlaimPerpustakaanController as SuperadminKlaimController;
 use App\Http\Controllers\Superadmin\MasterJenisPerpustakaanController as SuperadminMasterJenisController;
@@ -86,6 +87,7 @@ Route::middleware([
         ->group(function () {
             Route::get('/', [InvalidWhatsappMemberController::class, 'index'])->name('index');
             Route::get('/export', [InvalidWhatsappMemberController::class, 'export'])->name('export');
+            Route::put('/template', [InvalidWhatsappMemberController::class, 'updateTemplate'])->name('template.update');
             Route::post('/notify-admin', [InvalidWhatsappMemberController::class, 'notifyAdmin'])->name('notify-admin');
             Route::post('/{member}/notify', [InvalidWhatsappMemberController::class, 'notifySingle'])->name('notify');
             Route::patch('/{member}/resolve', [InvalidWhatsappMemberController::class, 'resolve'])->name('resolve');
@@ -156,6 +158,9 @@ Route::middleware([
 
         Route::get('/google-auth', [SuperadminGoogleAuthSettingController::class, 'edit'])->name('google-auth.edit');
         Route::put('/google-auth', [SuperadminGoogleAuthSettingController::class, 'update'])->name('google-auth.update');
+
+        Route::get('/hcaptcha', [SuperadminHcaptchaSettingController::class, 'edit'])->name('hcaptcha.edit');
+        Route::put('/hcaptcha', [SuperadminHcaptchaSettingController::class, 'update'])->name('hcaptcha.update');
 
         Route::get('/jenis-perpustakaan', [SuperadminMasterJenisController::class, 'index'])->name('jenis-perpustakaan.index');
         Route::post('/jenis-perpustakaan', [SuperadminMasterJenisController::class, 'store'])->name('jenis-perpustakaan.store');

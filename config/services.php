@@ -41,6 +41,13 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+    'hcaptcha' => [
+        'site_key' => env('HCAPTCHA_SITE_KEY', ''),
+        'secret_key' => env('HCAPTCHA_SECRET_KEY', ''),
+        'verify_url' => env('HCAPTCHA_VERIFY_URL', 'https://api.hcaptcha.com/siteverify'),
+        'timeout' => (int) env('HCAPTCHA_TIMEOUT', 8),
+    ],
+
     'perpusnas' => [
         'base_url' => env('PERPUSNAS_BASE_URL', 'https://data.perpusnas.go.id'),
         'endpoint' => env('PERPUSNAS_SYNC_ENDPOINT'),

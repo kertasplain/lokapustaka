@@ -313,3 +313,71 @@ test('admin bidang can filter, search, export csv, resolve with notes, reopen, a
     $csvContent = $export->streamedContent();
     expect($csvContent)->toContain('Ahmad Fauzi')->toContain('Dewi Lestari');
 });
+
+test('admin bidang and superadmin can customize invalid whatsapp message template and mitra is forbidden', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+
+    $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
+    $adminBidang = User::where('email', 'bidang.perpustakaan@sitemo.test')->firstOrFail();
+    $mitra = User::where('email', 'mitra@sitemo.test')->firstOrFail();
+
+    setupInlisliteAndGowaForInvalidWa('081234567890');
+    Carbon::setTestNow(Carbon::create(2026, 12, 31, 9, 0, 0, 'Asia/Jakarta'));
+
+    // Mitra dilarang mengubah template
+    $this->actingAs($mitra, 'sanctum')
+        ->put(route('invalid-whatsapp.template.update'), [
+            'message_template' => 'Halo {jumlah_pemustaka} pemustaka yang perlu update nomor WA.',
+        ])
+        ->assertForbidden();
+
+    // Admin Bidang dapat menyimpan template kustom
+    $customTemplate = "Halo {salam_waktu}!\nAda *{jumlah_pemustaka}* anggota:\n{daftar_pemustaka}\nDetail: {link_daftar}\nInstansi: {nama_instansi}";
+    $this->flushSession();
+    $this->actingAs($adminBidang, 'sanctum')
+        ->put(route('invalid-whatsapp.template.update'), [
+            'message_template' => $customTemplate,
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    // Halaman menampilkan template tersimpan dan template default
+    $this->flushSession();
+    $this->actingAs($superadmin, 'sanctum')
+        ->get(route('invalid-whatsapp.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('messageTemplate', $customTemplate)
+            ->has('defaultMessageTemplate')
+        );
+
+    // Pengiriman notifikasi memakai template kustom
+    $member = InlisliteInvalidWhatsappMember::create([
+        'member_no' => 'MBR909',
+        'member_name' => 'Siti Nurhaliza',
+        'phone' => '6285712345678',
+        'failure_type' => InlisliteInvalidWhatsappMember::TYPE_NOT_ON_WHATSAPP,
+        'reason' => 'Nomor tidak ada di Whatsapp',
+        'failure_count' => 1,
+        'status' => InlisliteInvalidWhatsappMember::STATUS_PENDING,
+        'last_failed_at' => now(),
+    ]);
+
+    Http::fake([
+        'http://gowa.internal:3000/send/message' => Http::response(['code' => 'SUCCESS'], 200),
+    ]);
+
+    $this->actingAs($superadmin, 'sanctum')
+        ->post(route('invalid-whatsapp.notify', $member))
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    Http::assertSent(fn (Request $request) => $request['phone'] === '6281234567890'
+        && str_contains($request['message'], 'Halo Selamat pagi!')
+        && str_contains($request['message'], 'Ada *1* anggota:')
+        && str_contains($request['message'], 'Siti Nurhaliza')
+        && str_contains($request['message'], 'MBR909')
+        && str_contains($request['message'], 'pemustaka-wa-tidak-valid'));
+
+    Carbon::setTestNow();
+});

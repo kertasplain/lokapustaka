@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import DialogModal from '@/Components/DialogModal.vue';
@@ -50,7 +50,138 @@ const props = defineProps({
         type: Number,
         default: 0,
     },
+    messageTemplate: {
+        type: String,
+        default: '',
+    },
+    defaultMessageTemplate: {
+        type: String,
+        default: '',
+    },
 });
+
+const activeSection = ref('daftar'); // 'daftar' | 'template'
+const templateEl = ref(null);
+const copiedKey = ref('');
+
+const templateForm = useForm({
+    message_template: props.messageTemplate || props.defaultMessageTemplate || '',
+});
+
+watch(() => props.messageTemplate, (val) => {
+    if (typeof val === 'string' && val !== '' && !templateForm.isDirty) {
+        templateForm.message_template = val;
+    }
+});
+
+const whatsappEmojis = [
+    { char: '📱', label: 'Ponsel' },
+    { char: '📞', label: 'Telepon' },
+    { char: '🔔', label: 'Lonceng' },
+    { char: '👋', label: 'Sapaan' },
+    { char: '😊', label: 'Senyum ramah' },
+    { char: '✨', label: 'Semangat' },
+    { char: '📋', label: 'Daftar' },
+    { char: '⚠️', label: 'Perhatian' },
+    { char: '✅', label: 'Selesai' },
+    { char: '📚', label: 'Buku' },
+    { char: '📍', label: 'Lokasi' },
+    { char: '🔗', label: 'Tautan' },
+    { char: '🙌', label: 'Apresiasi' },
+    { char: '🌟', label: 'Bintang' },
+    { char: '💡', label: 'Tips' },
+    { char: '🙏', label: 'Terima kasih' },
+];
+
+const templatePlaceholders = [
+    { key: '{nama_instansi}', desc: 'Nama instansi perpustakaan' },
+    { key: '{salam_waktu}', desc: 'Sapaan otomatis WIB (Selamat pagi/siang/sore/malam)' },
+    { key: '{tanggal}', desc: 'Hari & tanggal lengkap (WIB)' },
+    { key: '{jumlah_pemustaka}', desc: 'Jumlah pemustaka yang perlu diperbarui' },
+    { key: '{daftar_pemustaka}', desc: 'Daftar nama, no. anggota, no. HP & alasan gagal' },
+    { key: '{link_daftar}', desc: 'Tautan halaman daftar pembaruan nomor WA' },
+    { key: '{jam_jadwal}', desc: 'Jam pengiriman otomatis (WIB)' },
+    { key: '{alamat_perpustakaan}', desc: 'Alamat perpustakaan dari Pengaturan Website' },
+    { key: '{telepon_perpustakaan}', desc: 'Nomor telepon perpustakaan' },
+    { key: '{email_perpustakaan}', desc: 'Alamat email perpustakaan' },
+];
+
+const insertAtCursor = async (snippet, confirmKey = null) => {
+    const el = templateEl.value;
+    const current = templateForm.message_template || '';
+
+    if (el && typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number') {
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        templateForm.message_template = current.slice(0, start) + snippet + current.slice(end);
+        await nextTick();
+        el.focus();
+        const nextPos = start + snippet.length;
+        el.setSelectionRange(nextPos, nextPos);
+    } else {
+        templateForm.message_template = current ? `${current}${snippet}` : snippet;
+    }
+
+    if (confirmKey) {
+        copiedKey.value = confirmKey;
+        setTimeout(() => {
+            if (copiedKey.value === confirmKey) {
+                copiedKey.value = '';
+            }
+        }, 1200);
+    }
+};
+
+const resetTemplate = () => {
+    templateForm.message_template = props.defaultMessageTemplate || '';
+};
+
+const submitTemplate = () => {
+    templateForm.put(route('invalid-whatsapp.template.update'), {
+        preserveScroll: true,
+    });
+};
+
+const escapeHtml = (str) =>
+    String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+const previewMessageHtml = computed(() => {
+    const sample = {
+        '{nama_instansi}': 'DISPUSPA KABUPATEN MAGELANG',
+        '{salam_waktu}': 'Selamat pagi',
+        '{tanggal}': 'Kamis, 31 Desember 2026',
+        '{jumlah_pemustaka}': '2',
+        '{daftar_pemustaka}': [
+            '1. *Budi Santoso* (No: 23041500012)',
+            '   HP: 6285786326451 — Nomor tidak ada di Whatsapp (1x gagal)',
+            '2. *Siti Aminah* (No: 23041500045)',
+            '   HP: (kosong) — Nomor WhatsApp anggota kosong atau tidak valid. (1x gagal)',
+        ].join('\n'),
+        '{link_daftar}': 'https://lokapustaka.dispuspa.my.id/pemustaka-wa-tidak-valid',
+        '{jam_jadwal}': props.scheduledNotifyTime || '08:00',
+        '{alamat_perpustakaan}': 'Jl. Letnan Tukiyat No. 2, Kota Mungkid, Kab. Magelang',
+        '{telepon_perpustakaan}': '(0293) 788240',
+        '{email_perpustakaan}': 'dispuspa@magelangkab.go.id',
+    };
+
+    let text = templateForm.message_template || '';
+    for (const [token, value] of Object.entries(sample)) {
+        text = text.split(token).join(value);
+    }
+
+    let safe = escapeHtml(text);
+    safe = safe.replace(/\*([^*\n]+)\*/g, '<strong class="font-bold text-slate-900 dark:text-white">$1</strong>');
+    safe = safe.replace(/_([^_\n]+)_/g, '<em class="italic">$1</em>');
+    return safe.replace(/\n/g, '<br>');
+});
+
+const sectionTabClass = (id) =>
+    activeSection.value === id
+        ? 'bg-[#082558] text-white dark:bg-blue-600 shadow-sm'
+        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
 
 const statusTab = ref(props.filters?.status ?? 'pending');
 const failureTypeFilter = ref(props.filters?.failure_type ?? 'all');
@@ -227,8 +358,148 @@ const tabClass = (tab) =>
                     Pengingat WhatsApp otomatis dan manual tidak dapat dikirim hingga pengaturan di menu <strong>Notifikasi WhatsApp (GOWA)</strong> dilengkapi oleh Superadmin.
                 </div>
 
+                <!-- Section Tabs -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-1.5 inline-flex flex-wrap gap-1">
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition"
+                        :class="sectionTabClass('daftar')"
+                        @click="activeSection = 'daftar'"
+                    >
+                        <span>Daftar Pemustaka</span>
+                        <span
+                            class="inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+                            :class="activeSection === 'daftar'
+                                ? 'bg-white/20 text-white'
+                                : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200'"
+                        >
+                            {{ formatNumber(stats.pending) }}
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition"
+                        :class="sectionTabClass('template')"
+                        @click="activeSection = 'template'"
+                    >
+                        <span>Template Pesan WA</span>
+                    </button>
+                </div>
+
+                <!-- Template Pesan WA Editor -->
+                <section
+                    v-show="activeSection === 'template'"
+                    class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden"
+                >
+                    <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-800/40">
+                        <div>
+                            <h3 class="text-base font-bold text-[#082558] dark:text-white">
+                                Template Pesan WhatsApp Pembaruan Nomor Pemustaka
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                Atur redaksi pesan pengingat yang dikirim ke Admin Bidang setiap pukul {{ scheduledNotifyTime }} WIB maupun saat kirim manual.
+                            </p>
+                        </div>
+                        <SecondaryButton type="button" class="!py-1.5 !px-3 !text-xs" @click="resetTemplate">
+                            Reset Template Default
+                        </SecondaryButton>
+                    </div>
+
+                    <form class="p-6 space-y-5" @submit.prevent="submitTemplate">
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                            <!-- Editor Kolom Kiri -->
+                            <div class="lg:col-span-7 space-y-3">
+                                <div class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
+                                    <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                                        Sisipkan Emoji (kompatibel WhatsApp):
+                                    </div>
+                                    <div class="flex flex-wrap gap-1">
+                                        <button
+                                            v-for="emoji in whatsappEmojis"
+                                            :key="emoji.char"
+                                            type="button"
+                                            :title="emoji.label"
+                                            class="size-8 rounded-lg border border-transparent hover:border-slate-200 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-700 text-base flex items-center justify-center transition"
+                                            @click="insertAtCursor(emoji.char)"
+                                        >
+                                            {{ emoji.char }}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <textarea
+                                        id="invalid_whatsapp_message_template"
+                                        ref="templateEl"
+                                        v-model="templateForm.message_template"
+                                        rows="14"
+                                        class="block w-full rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs leading-relaxed shadow-sm focus:border-[#1352B8] focus:ring-[#1352B8] font-mono"
+                                        placeholder="Tulis template pesan WhatsApp pembaruan nomor pemustaka di sini..."
+                                    />
+                                    <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+                                        <span>Format WhatsApp: <code>*tebal*</code>, <code>_miring_</code></span>
+                                        <span>{{ (templateForm.message_template || '').length }} karakter</span>
+                                    </div>
+                                    <InputError :message="templateForm.errors.message_template" class="mt-1" />
+                                </div>
+
+                                <div class="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/30 p-3">
+                                    <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-2">
+                                        Variabel otomatis (klik untuk menyisipkan di posisi kursor):
+                                    </div>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        <button
+                                            v-for="item in templatePlaceholders"
+                                            :key="item.key"
+                                            type="button"
+                                            :title="item.desc"
+                                            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-mono text-[#1352B8] dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700 hover:border-blue-300 dark:hover:border-blue-700 transition"
+                                            @click="insertAtCursor(item.key, item.key)"
+                                        >
+                                            <span>{{ item.key }}</span>
+                                            <span v-if="copiedKey === item.key" class="text-emerald-600 dark:text-emerald-400 font-sans font-semibold">✓</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Pratinjau Bubble WhatsApp Kolom Kanan -->
+                            <div class="lg:col-span-5">
+                                <div class="rounded-2xl overflow-hidden border border-emerald-200/80 dark:border-emerald-900/60 shadow-sm">
+                                    <div class="bg-[#075E54] dark:bg-[#0B4F47] px-4 py-2.5 flex items-center gap-2.5 text-white">
+                                        <div class="size-8 rounded-full bg-white/20 flex items-center justify-center text-sm shrink-0">
+                                            📱
+                                        </div>
+                                        <div class="min-w-0 leading-tight">
+                                            <div class="text-xs font-bold truncate">DISPUSPA Kab. Magelang</div>
+                                            <div class="text-[10px] text-emerald-100">Pratinjau pesan WhatsApp (data contoh)</div>
+                                        </div>
+                                    </div>
+                                    <div class="bg-[#EFEAE2] dark:bg-slate-950 p-4 min-h-[260px]">
+                                        <div class="rounded-2xl rounded-tl-sm bg-[#D9FDD3] dark:bg-[#005C4B] text-slate-800 dark:text-slate-100 px-3.5 py-2.5 shadow-sm text-xs leading-relaxed break-words">
+                                            <div v-html="previewMessageHtml" />
+                                            <div class="mt-1.5 text-right text-[10px] text-slate-500 dark:text-emerald-200/70">
+                                                {{ scheduledNotifyTime }} ✓✓
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <span class="text-[11px] text-slate-500 dark:text-slate-400">
+                                Simpan perubahan template agar langsung digunakan pada pengiriman otomatis dan manual berikutnya.
+                            </span>
+                            <PrimaryButton type="submit" :disabled="templateForm.processing">
+                                {{ templateForm.processing ? 'Menyimpan...' : 'Simpan Template Pesan' }}
+                            </PrimaryButton>
+                        </div>
+                    </form>
+                </section>
+
                 <!-- KPI Cards -->
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div v-show="activeSection === 'daftar'" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
                         <div class="text-xs font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">Perlu Diperbarui</div>
                         <div class="mt-2 text-3xl font-extrabold text-rose-600 dark:text-rose-400">{{ formatNumber(stats.pending) }}</div>
@@ -260,7 +531,7 @@ const tabClass = (tab) =>
                 </div>
 
                 <!-- Auto-Reminder Info Banner -->
-                <div class="rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/70 p-4 text-xs text-[#082558] dark:text-blue-200 flex flex-wrap items-center justify-between gap-2">
+                <div v-show="activeSection === 'daftar'" class="rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/70 p-4 text-xs text-[#082558] dark:text-blue-200 flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <strong>Pengingat Otomatis Admin Bidang:</strong>
                         Sistem otomatis mengirim daftar pemustaka yang perlu pembaruan nomor WA ke Admin Bidang setiap hari pukul <strong>{{ scheduledNotifyTime }} WIB</strong> (setelah pengiriman pengingat H-1 pukul 07:30 WIB).
@@ -278,7 +549,7 @@ const tabClass = (tab) =>
                 </div>
 
                 <!-- Main Table Card -->
-                <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <section v-show="activeSection === 'daftar'" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
                     <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-slate-50/70 dark:bg-slate-800/40">
                         <div class="inline-flex items-center gap-1 rounded-xl bg-slate-200/60 dark:bg-slate-900 p-1 text-xs font-semibold">
                             <button type="button" class="rounded-lg px-3 py-1.5 transition" :class="tabClass('pending')" @click="switchTab('pending')">

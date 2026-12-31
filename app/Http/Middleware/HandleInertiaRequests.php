@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\GoogleAuthSettingService;
+use App\Services\HcaptchaSettingService;
 use App\Services\SiteSettingCacheService;
 use Closure;
 use Illuminate\Http\Request;
@@ -74,9 +75,16 @@ class HandleInertiaRequests extends Middleware
                 'kabupaten_id' => $user->kabupaten_id,
             ] : null,
             'siteSettings' => fn (): array => app(SiteSettingCacheService::class)->all(),
-            'authFeatures' => fn (): array => [
-                'google_enabled' => app(GoogleAuthSettingService::class)->isReady(),
-            ],
+            'authFeatures' => function (): array {
+                $hcaptcha = app(HcaptchaSettingService::class);
+                $hcaptchaReady = $hcaptcha->isReady();
+
+                return [
+                    'google_enabled' => app(GoogleAuthSettingService::class)->isReady(),
+                    'hcaptcha_enabled' => $hcaptchaReady,
+                    'hcaptcha_site_key' => $hcaptchaReady ? $hcaptcha->config()['site_key'] : '',
+                ];
+            },
         ];
     }
 }

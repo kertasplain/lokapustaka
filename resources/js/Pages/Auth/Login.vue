@@ -1,9 +1,10 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthenticationCard from '@/Components/AuthenticationCard.vue';
 import AuthenticationCardLogo from '@/Components/AuthenticationCardLogo.vue';
 import Checkbox from '@/Components/Checkbox.vue';
+import HcaptchaWidget from '@/Components/HcaptchaWidget.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -16,11 +17,16 @@ defineProps({
 
 const page = usePage();
 const showPassword = ref(false);
+const hcaptchaRef = ref(null);
+
+const hcaptchaEnabled = computed(() => Boolean(page.props.authFeatures?.hcaptcha_enabled && page.props.authFeatures?.hcaptcha_site_key));
+const hcaptchaSiteKey = computed(() => String(page.props.authFeatures?.hcaptcha_site_key ?? ''));
 
 const form = useForm({
     email: page.props.flash?.login_email ?? '',
     password: '',
     remember: false,
+    'h-captcha-response': '',
 });
 
 watch(
@@ -32,11 +38,31 @@ watch(
     },
 );
 
+watch(
+    () => form['h-captcha-response'],
+    (value) => {
+        if (value && form.errors['h-captcha-response']) {
+            form.clearErrors('h-captcha-response');
+        }
+    },
+);
+
 const submit = () => {
+    if (hcaptchaEnabled.value && !form['h-captcha-response']) {
+        form.setError('h-captcha-response', 'Silakan selesaikan verifikasi hCaptcha terlebih dahulu.');
+        return;
+    }
+
     form.transform(data => ({
         ...data,
         remember: form.remember ? 'on' : '',
     })).post(route('login'), {
+        onError: () => {
+            if (hcaptchaEnabled.value) {
+                hcaptchaRef.value?.reset();
+                form['h-captcha-response'] = '';
+            }
+        },
         onFinish: () => form.reset('password'),
     });
 };
@@ -141,6 +167,15 @@ const submit = () => {
                     <Checkbox v-model:checked="form.remember" name="remember" />
                     <span class="ms-2 text-xs text-slate-600 dark:text-slate-400">Ingat sesi saya</span>
                 </label>
+            </div>
+
+            <div v-if="hcaptchaEnabled" class="pt-1">
+                <HcaptchaWidget
+                    ref="hcaptchaRef"
+                    v-model="form['h-captcha-response']"
+                    :site-key="hcaptchaSiteKey"
+                />
+                <InputError class="mt-1.5 text-center" :message="form.errors['h-captcha-response']" />
             </div>
 
             <PrimaryButton class="w-full py-3 text-sm normal-case tracking-normal font-semibold" :class="{ 'opacity-50': form.processing }" :disabled="form.processing">

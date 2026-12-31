@@ -4,13 +4,42 @@ namespace App\Services;
 
 use App\Models\GowaNotificationLog;
 use App\Models\InlisliteInvalidWhatsappMember;
+use App\Models\SiteSetting;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
+use Throwable;
 
 class InvalidWhatsappMemberService
 {
     public const SCHEDULED_NOTIFY_TIME = '08:00';
+
+    public const TEMPLATE_SETTING_KEY = 'invalid_whatsapp_message_template';
+
+    public const TEMPLATE_CACHE_KEY = 'invalid_whatsapp:message_template';
+
+    public const DEFAULT_MESSAGE_TEMPLATE = <<<'TEXT'
+📱 *Pengingat Pembaruan Nomor WhatsApp — {nama_instansi}*
+
+{salam_waktu}, Admin Bidang! 👋
+📅 {tanggal}
+
+Terdapat *{jumlah_pemustaka} pemustaka* yang nomor HP-nya belum terdaftar di WhatsApp atau belum lengkap di data anggota INLISLite:
+
+{daftar_pemustaka}
+
+Mohon bantu menginformasikan pemustaka di atas agar memperbarui nomor WhatsApp aktif di data anggota INLISLite supaya notifikasi peminjaman buku dapat tersampaikan dengan baik. ✨
+
+🔗 Lihat daftar lengkap & tandai sudah diperbarui:
+{link_daftar}
+
+Terima kasih atas kerja samanya! 🙏
+*Bidang Perpustakaan — {nama_instansi}*
+📍 {alamat_perpustakaan}
+TEXT;
 
     public function __construct(
         private readonly GowaNotificationService $gowaNotifier,
@@ -127,6 +156,47 @@ class InvalidWhatsappMemberService
         ])->save();
     }
 
+    public function getMessageTemplate(): string
+    {
+        try {
+            if (! Schema::hasTable('site_settings')) {
+                return self::DEFAULT_MESSAGE_TEMPLATE;
+            }
+
+            /** @var string $cached */
+            $cached = Cache::remember(
+                self::TEMPLATE_CACHE_KEY,
+                now()->addHours(12),
+                function (): string {
+                    $stored = SiteSetting::query()
+                        ->where('key', self::TEMPLATE_SETTING_KEY)
+                        ->value('value');
+
+                    return is_string($stored) && trim($stored) !== ''
+                        ? $stored
+                        : self::DEFAULT_MESSAGE_TEMPLATE;
+                },
+            );
+
+            return $cached;
+        } catch (Throwable) {
+            return self::DEFAULT_MESSAGE_TEMPLATE;
+        }
+    }
+
+    public function updateMessageTemplate(?string $template): void
+    {
+        $clean = trim((string) $template);
+        $value = $clean !== '' ? $clean : self::DEFAULT_MESSAGE_TEMPLATE;
+
+        SiteSetting::updateOrCreate(
+            ['key' => self::TEMPLATE_SETTING_KEY],
+            ['value' => $value],
+        );
+
+        Cache::forget(self::TEMPLATE_CACHE_KEY);
+    }
+
     /**
      * @param  Collection<int, InlisliteInvalidWhatsappMember>  $members
      */
@@ -137,32 +207,44 @@ class InvalidWhatsappMemberService
         $total = $members->count();
         $shown = $members->take(25)->values();
 
-        $lines = [
-            "*[Pengingat Admin Bidang — {$instansi}]*",
-            '',
-            "Terdapat *{$total} pemustaka* yang perlu memperbarui nomor WhatsApp karena nomor HP tercatat belum terdaftar di WhatsApp atau belum lengkap.",
-            'Mohon bantu menginformasikan pemustaka berikut agar memperbarui nomor WhatsApp aktif di data anggota INLISLite:',
-            '',
-        ];
-
+        $listLines = [];
         foreach ($shown as $index => $member) {
             $num = $index + 1;
             $phoneLabel = $member->phone ?: '(kosong)';
-            $lines[] = "{$num}. *{$member->member_name}* (No: {$member->member_no})";
-            $lines[] = "   HP: {$phoneLabel} — {$member->reason} ({$member->failure_count}x gagal)";
+            $listLines[] = "{$num}. *{$member->member_name}* (No: {$member->member_no})";
+            $listLines[] = "   HP: {$phoneLabel} — {$member->reason} ({$member->failure_count}x gagal)";
         }
 
         if ($total > 25) {
             $remaining = $total - 25;
-            $lines[] = '';
-            $lines[] = "_...dan {$remaining} pemustaka lainnya._";
+            $listLines[] = '';
+            $listLines[] = "_...dan {$remaining} pemustaka lainnya._";
         }
 
-        $lines[] = '';
-        $lines[] = 'Lihat daftar lengkap & tandai sudah diperbarui:';
-        $lines[] = route('invalid-whatsapp.index');
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $hour = (int) $nowWib->format('G');
+        $salamWaktu = match (true) {
+            $hour < 11 => 'Selamat pagi',
+            $hour < 15 => 'Selamat siang',
+            $hour < 18 => 'Selamat sore',
+            default => 'Selamat malam',
+        };
+        $tanggal = $nowWib->copy()->locale('id')->translatedFormat('l, j F Y');
 
-        return implode("\n", $lines);
+        $template = $this->getMessageTemplate();
+
+        return strtr($template, [
+            '{nama_instansi}' => $instansi,
+            '{salam_waktu}' => $salamWaktu,
+            '{tanggal}' => $tanggal,
+            '{jumlah_pemustaka}' => number_format($total, 0, ',', '.'),
+            '{daftar_pemustaka}' => implode("\n", $listLines),
+            '{link_daftar}' => route('invalid-whatsapp.index'),
+            '{jam_jadwal}' => self::SCHEDULED_NOTIFY_TIME,
+            '{alamat_perpustakaan}' => (string) ($site['kontak_alamat'] ?? '-'),
+            '{telepon_perpustakaan}' => (string) ($site['kontak_telepon'] ?? '-'),
+            '{email_perpustakaan}' => (string) ($site['kontak_email'] ?? '-'),
+        ]);
     }
 
     /**

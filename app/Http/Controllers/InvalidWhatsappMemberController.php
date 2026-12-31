@@ -82,7 +82,24 @@ class InvalidWhatsappMemberController extends Controller
             'gowaReady' => $gowa['base_url'] !== '',
             'gowaEnabled' => (bool) $gowa['enabled'],
             'adminBidangRecipientsCount' => count($this->gowaNotifier->parseRecipients($gowa['admin_bidang_phones'])),
+            'messageTemplate' => $this->service->getMessageTemplate(),
+            'defaultMessageTemplate' => InvalidWhatsappMemberService::DEFAULT_MESSAGE_TEMPLATE,
         ]);
+    }
+
+    public function updateTemplate(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'message_template' => ['required', 'string', 'min:20', 'max:4000'],
+        ], [
+            'message_template.required' => 'Template pesan WhatsApp wajib diisi.',
+            'message_template.min' => 'Template pesan WhatsApp minimal 20 karakter.',
+            'message_template.max' => 'Template pesan WhatsApp maksimal 4000 karakter.',
+        ]);
+
+        $this->service->updateMessageTemplate($validated['message_template']);
+
+        return back()->with('success', 'Template pesan WhatsApp pembaruan nomor pemustaka berhasil disimpan.');
     }
 
     public function resolve(Request $request, InlisliteInvalidWhatsappMember $member): RedirectResponse
