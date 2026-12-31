@@ -185,7 +185,7 @@ const applyFilters = () => {
                     <span class="inline-flex items-center gap-2 rounded-full bg-white/10 ring-1 ring-white/20 px-3 py-1 text-xs font-semibold text-teal-200">
                         {{ $page.props.siteSettings?.public_event_badge ?? 'Agenda Literasi & Kegiatan' }}
                     </span>
-                    <h1 class="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight">
+                    <h1 class="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight uppercase">
                         {{ $page.props.siteSettings?.public_event_title ?? 'Calendar of Event' }}
                     </h1>
                     <p class="mt-2 max-w-2xl text-sm sm:text-base text-blue-100">
@@ -268,7 +268,7 @@ const applyFilters = () => {
                                 <div
                                     v-for="day in dayNames"
                                     :key="day"
-                                    class="py-2.5 text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                                    class="py-2.5 text-center text-xs font-bold tracking-wider text-slate-500 dark:text-slate-400"
                                 >
                                     {{ day }}
                                 </div>
@@ -375,19 +375,19 @@ const applyFilters = () => {
                 <div v-if="selectedEvent" class="space-y-3 text-sm text-slate-700 dark:text-slate-300">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 p-3.5">
                         <div>
-                            <div class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Tanggal</div>
+                            <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Tanggal</div>
                             <div class="font-semibold text-slate-900 dark:text-white">{{ selectedEvent.tanggal_label }}</div>
                         </div>
                         <div>
-                            <div class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Waktu</div>
+                            <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Waktu</div>
                             <div class="font-semibold text-slate-900 dark:text-white">{{ selectedEvent.waktu_label }}</div>
                         </div>
                         <div class="sm:col-span-2">
-                            <div class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Lokasi</div>
+                            <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Lokasi</div>
                             <div class="font-semibold text-slate-900 dark:text-white">{{ selectedEvent.lokasi }}</div>
                         </div>
                         <div v-if="selectedEvent.penyelenggara" class="sm:col-span-2">
-                            <div class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Penyelenggara</div>
+                            <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Penyelenggara</div>
                             <div class="font-semibold text-slate-900 dark:text-white">{{ selectedEvent.penyelenggara }}</div>
                         </div>
                     </div>

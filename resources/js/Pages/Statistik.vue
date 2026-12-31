@@ -94,7 +94,7 @@ const jenisBarClass = (value) => {
                     <div class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-teal-200 ring-1 ring-white/20">
                         {{ $page.props.siteSettings?.public_statistik_badge ?? 'Statistik Literasi Daerah' }}
                     </div>
-                    <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
+                    <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight uppercase">
                         {{ $page.props.siteSettings?.public_statistik_title ?? 'Statistik Perpustakaan Kabupaten Magelang' }}
                     </h1>
                     <p class="text-sm sm:text-base text-blue-100 leading-relaxed">
@@ -116,34 +116,34 @@ const jenisBarClass = (value) => {
             <!-- 8 Main KPIs -->
             <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="rounded-2xl bg-gradient-to-br from-[#0B3B8C] to-[#0D6E8A] text-white shadow-md p-5">
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-teal-200">Kunjungan Bulan Ini</div>
+                    <div class="text-[11px] font-bold tracking-wide text-teal-200">Kunjungan Bulan Ini</div>
                     <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-white">{{ formatNumber(publicStats.kunjungan_bulan_ini) }}</div>
                     <div class="mt-1 text-[11px] text-blue-100">
                         {{ publicStats.periode_bulan_ini || 'Bulan berjalan' }} &middot; {{ formatNumber(publicStats.pelapor_bulan_ini) }} unit melapor
                     </div>
                 </div>
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Total Perpustakaan</div>
+                    <div class="text-[11px] font-bold tracking-wide text-slate-500 dark:text-slate-400">Total Perpustakaan</div>
                     <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-[#082558] dark:text-white">{{ formatNumber(publicStats.total_perpustakaan) }}</div>
                     <div class="mt-1 text-[11px] text-slate-400">{{ publicStats.kecamatan || 21 }} kecamatan</div>
                 </div>
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Terverifikasi NPP</div>
+                    <div class="text-[11px] font-bold tracking-wide text-emerald-600 dark:text-emerald-400">Terverifikasi NPP</div>
                     <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-emerald-700 dark:text-emerald-300">{{ formatNumber(publicStats.terverifikasi) }}</div>
                     <div class="mt-1 text-[11px] text-slate-400">{{ percentage(publicStats.terverifikasi) }}% dari total</div>
                 </div>
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-amber-600 dark:text-amber-400">Total Anggota</div>
+                    <div class="text-[11px] font-bold tracking-wide text-amber-600 dark:text-amber-400">Total Anggota</div>
                     <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-amber-700 dark:text-amber-300">{{ formatNumber(publicStats.total_anggota) }}</div>
                     <div class="mt-1 text-[11px] text-slate-400">Terdaftar aktif</div>
                 </div>
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-[#1352B8] dark:text-blue-400">Total Eksemplar</div>
+                    <div class="text-[11px] font-bold tracking-wide text-[#1352B8] dark:text-blue-400">Total Eksemplar</div>
                     <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-[#1352B8] dark:text-blue-300">{{ formatNumber(publicStats.total_koleksi) }}</div>
                     <div class="mt-1 text-[11px] text-slate-400">{{ formatNumber(publicStats.total_judul) }} judul</div>
                 </div>
                 <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">Total Kunjungan / Bln</div>
+                    <div class="text-[11px] font-bold tracking-wide text-indigo-600 dark:text-indigo-400">Total Kunjungan / Bln</div>
                     <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-indigo-700 dark:text-indigo-300">{{ formatNumber(publicStats.total_kunjungan_bulanan) }}</div>
                     <div class="mt-1 text-[11px] text-slate-400">Akumulasi profil unit</div>
                 </div>
@@ -151,7 +151,7 @@ const jenisBarClass = (value) => {
                     :href="route('data-npp.index', { badge: 'tpbis' })"
                     class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-teal-400 dark:hover:border-teal-500 shadow-sm p-5 transition"
                 >
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-teal-600 dark:text-teal-400">Sudah TPBIS</div>
+                    <div class="text-[11px] font-bold tracking-wide text-teal-600 dark:text-teal-400">Sudah TPBIS</div>
                     <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-teal-700 dark:text-teal-300">{{ formatNumber(publicStats.badge_tpbis) }}</div>
                     <div class="mt-1 text-[11px] text-teal-600 dark:text-teal-400 font-medium">Lihat data &rarr;</div>
                 </Link>
@@ -159,7 +159,7 @@ const jenisBarClass = (value) => {
                     :href="route('data-npp.index', { badge: 'akreditasi' })"
                     class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-sky-400 dark:hover:border-sky-500 shadow-sm p-5 transition"
                 >
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-sky-600 dark:text-sky-400">Sudah Akreditasi</div>
+                    <div class="text-[11px] font-bold tracking-wide text-sky-600 dark:text-sky-400">Sudah Akreditasi</div>
                     <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-sky-700 dark:text-sky-300">{{ formatNumber(publicStats.badge_akreditasi) }}</div>
                     <div class="mt-1 text-[11px] text-sky-600 dark:text-sky-400 font-medium">Lihat data &rarr;</div>
                 </Link>
@@ -333,14 +333,14 @@ const jenisBarClass = (value) => {
                     <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
                         <thead class="bg-slate-50 dark:bg-slate-800/70">
                             <tr>
-                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider w-12">No</th>
-                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Kecamatan</th>
-                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider w-56">Proporsi</th>
-                                <th class="px-5 py-3 text-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total</th>
-                                <th class="px-5 py-3 text-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Terverifikasi</th>
-                                <th class="px-5 py-3 text-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">TPBIS</th>
-                                <th class="px-5 py-3 text-center text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Akreditasi</th>
-                                <th class="px-5 py-3 text-right text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Aksi</th>
+                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider w-12">No</th>
+                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Kecamatan</th>
+                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider w-56">Proporsi</th>
+                                <th class="px-5 py-3 text-center text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Total</th>
+                                <th class="px-5 py-3 text-center text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Terverifikasi</th>
+                                <th class="px-5 py-3 text-center text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">TPBIS</th>
+                                <th class="px-5 py-3 text-center text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Akreditasi</th>
+                                <th class="px-5 py-3 text-right text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">

@@ -17,7 +17,7 @@ class UpdateSiteSettingsRequest extends FormRequest
     {
         Uppercase::applyToRequest(
             $this,
-            ['site_name', 'instansi_nama', 'hero_badge', 'hero_title', 'hero_description', 'pengumuman_mitra', 'kontak_alamat', 'kontak_telepon'],
+            ['hero_title'],
             ['kontak_email'],
         );
     }

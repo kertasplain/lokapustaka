@@ -25,6 +25,10 @@ defineProps({
 
 const mobileMenuOpen = ref(false);
 
+const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
 const navLinkClass = (active) =>
     active
         ? 'text-[#1352B8] dark:text-blue-400 font-bold border-b-2 border-[#1352B8] dark:border-blue-400 pb-0.5'
@@ -227,25 +231,43 @@ const mobileNavLinkClass = (active) =>
 
         <!-- Institutional Footer -->
         <footer class="bg-[#061B40] dark:bg-slate-950 text-slate-300 border-t border-white/10">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-                <div class="flex items-center gap-3">
-                    <ApplicationMark class="size-8 rounded-lg" />
-                    <div>
-                        <div class="font-bold text-white">{{ $page.props.siteSettings?.site_name ?? 'SITEMO NPP' }}</div>
-                        <div class="text-slate-400">{{ $page.props.siteSettings?.instansi_nama ?? 'DISPUSPA Kabupaten Magelang' }}</div>
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <!-- Back to Top (Left) -->
+                <button
+                    type="button"
+                    class="inline-flex items-center gap-2 self-start sm:self-center shrink-0 rounded-xl border border-white/15 bg-white/5 hover:bg-white/15 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:text-white transition"
+                    @click="scrollToTop"
+                >
+                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" />
+                    </svg>
+                    <span>Kembali ke atas</span>
+                </button>
+
+                <!-- Contact & Copyright (Right-Aligned) -->
+                <div class="flex-1 flex flex-col items-start sm:items-end text-left sm:text-right gap-1.5">
+                    <div
+                        v-if="$page.props.siteSettings?.kontak_alamat || $page.props.siteSettings?.kontak_email || $page.props.siteSettings?.kontak_telepon"
+                        class="flex flex-wrap items-center sm:justify-end gap-x-2.5 gap-y-1 text-xs text-slate-300 leading-relaxed"
+                    >
+                        <span v-if="$page.props.siteSettings?.kontak_alamat">{{ $page.props.siteSettings.kontak_alamat }}</span>
+                        <span
+                            v-if="$page.props.siteSettings?.kontak_alamat && ($page.props.siteSettings?.kontak_email || $page.props.siteSettings?.kontak_telepon)"
+                            class="text-slate-500 hidden sm:inline"
+                            aria-hidden="true"
+                        >&bull;</span>
+                        <span v-if="$page.props.siteSettings?.kontak_email" class="whitespace-nowrap">{{ $page.props.siteSettings.kontak_email }}</span>
+                        <span
+                            v-if="$page.props.siteSettings?.kontak_email && $page.props.siteSettings?.kontak_telepon"
+                            class="text-slate-500 hidden sm:inline"
+                            aria-hidden="true"
+                        >&bull;</span>
+                        <span v-if="$page.props.siteSettings?.kontak_telepon" class="whitespace-nowrap">{{ $page.props.siteSettings.kontak_telepon }}</span>
                     </div>
-                </div>
-                <div class="flex flex-wrap items-center justify-center gap-4 text-slate-300">
-                    <Link :href="route('welcome')" class="hover:text-white transition">{{ $page.props.siteSettings?.public_nav_beranda ?? 'Beranda' }}</Link>
-                    <Link :href="route('statistik.index')" class="hover:text-white transition">{{ $page.props.siteSettings?.public_nav_statistik ?? 'Statistik' }}</Link>
-                    <Link :href="route('data-npp.index')" class="hover:text-white transition">{{ $page.props.siteSettings?.public_nav_data_npp ?? 'Data NPP' }}</Link>
-                    <Link :href="route('kalender-event.index')" class="hover:text-white transition">{{ $page.props.siteSettings?.public_nav_kalender ?? 'Kalender Event' }}</Link>
-                </div>
-                <div class="text-center sm:text-right space-y-0.5 text-slate-400">
-                    <div>
-                        {{ [$page.props.siteSettings?.kontak_alamat, $page.props.siteSettings?.kontak_email, $page.props.siteSettings?.kontak_telepon].filter(Boolean).join(' • ') }}
+
+                    <div class="text-[11px] leading-relaxed text-slate-400">
+                        &copy; {{ new Date().getFullYear() }} {{ $page.props.siteSettings?.instansi_nama ?? 'DISPUSPA Kabupaten Magelang' }}. {{ $page.props.siteSettings?.public_footer_copyright ?? 'Seluruh hak cipta dilindungi.' }}
                     </div>
-                    <div>&copy; {{ new Date().getFullYear() }} {{ $page.props.siteSettings?.instansi_nama ?? 'DISPUSPA Kabupaten Magelang' }}. {{ $page.props.siteSettings?.public_footer_copyright ?? 'Seluruh hak cipta dilindungi.' }}</div>
                 </div>
             </div>
         </footer>

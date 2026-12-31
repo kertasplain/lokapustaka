@@ -516,12 +516,12 @@ const submit = () => {
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
                                         <InputLabel for="site_name" value="Nama Aplikasi / Website *" />
-                                        <TextInput id="site_name" v-model="form.site_name" type="text" class="mt-1 block w-full rounded-xl" required />
+                                        <TextInput id="site_name" v-model="form.site_name" :uppercase="false" type="text" class="mt-1 block w-full rounded-xl" required />
                                         <InputError :message="form.errors.site_name" class="mt-1" />
                                     </div>
                                     <div>
                                         <InputLabel for="instansi_nama" value="Nama Instansi *" />
-                                        <TextInput id="instansi_nama" v-model="form.instansi_nama" type="text" class="mt-1 block w-full rounded-xl" required />
+                                        <TextInput id="instansi_nama" v-model="form.instansi_nama" :uppercase="false" type="text" class="mt-1 block w-full rounded-xl" required />
                                         <InputError :message="form.errors.instansi_nama" class="mt-1" />
                                     </div>
                                 </div>
@@ -620,17 +620,18 @@ const submit = () => {
                             <div class="p-6 space-y-4">
                                 <div>
                                     <InputLabel for="hero_badge" value="Teks Label Atas Beranda *" />
-                                    <TextInput id="hero_badge" v-model="form.hero_badge" type="text" class="mt-1 block w-full rounded-xl" required />
+                                    <TextInput id="hero_badge" v-model="form.hero_badge" :uppercase="false" type="text" class="mt-1 block w-full rounded-xl" required />
                                     <InputError :message="form.errors.hero_badge" class="mt-1" />
                                 </div>
                                 <div>
-                                    <InputLabel for="hero_title" value="Judul Utama Beranda *" />
+                                    <InputLabel for="hero_title" value="Judul Utama Beranda (H1 — Otomatis Huruf Kapital) *" />
                                     <TextInput id="hero_title" v-model="form.hero_title" type="text" class="mt-1 block w-full rounded-xl" required />
+                                    <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Hanya judul utama (H1) yang otomatis ditampilkan huruf kapital semua.</p>
                                     <InputError :message="form.errors.hero_title" class="mt-1" />
                                 </div>
                                 <div>
                                     <InputLabel for="hero_description" value="Deskripsi Beranda *" />
-                                    <TextareaInput id="hero_description" v-model="form.hero_description" rows="3" class="mt-1 block w-full rounded-xl" required />
+                                    <TextareaInput id="hero_description" v-model="form.hero_description" :uppercase="false" rows="3" class="mt-1 block w-full rounded-xl" required />
                                     <InputError :message="form.errors.hero_description" class="mt-1" />
                                 </div>
                                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -817,8 +818,9 @@ const submit = () => {
                                         <InputError :message="form.errors.public_statistik_cta" class="mt-1" />
                                     </div>
                                     <div class="md:col-span-2">
-                                        <InputLabel for="public_statistik_title" value="Judul Halaman Statistik" />
+                                        <InputLabel for="public_statistik_title" value="Judul Halaman Statistik (H1)" />
                                         <TextInput id="public_statistik_title" v-model="form.public_statistik_title" :uppercase="false" type="text" class="mt-1 block w-full rounded-xl" />
+                                        <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Ditampilkan otomatis huruf kapital sebagai H1 pada halaman /statistik.</p>
                                         <InputError :message="form.errors.public_statistik_title" class="mt-1" />
                                     </div>
                                     <div class="md:col-span-2">
@@ -873,8 +875,9 @@ const submit = () => {
                                     <InputError :message="form.errors.public_npp_cta" class="mt-1" />
                                 </div>
                                 <div class="md:col-span-2">
-                                    <InputLabel for="public_npp_title" value="Judul Halaman Data NPP" />
+                                    <InputLabel for="public_npp_title" value="Judul Halaman Data NPP (H1)" />
                                     <TextInput id="public_npp_title" v-model="form.public_npp_title" :uppercase="false" type="text" class="mt-1 block w-full rounded-xl" />
+                                    <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Ditampilkan otomatis huruf kapital sebagai H1 pada halaman /data-npp.</p>
                                     <InputError :message="form.errors.public_npp_title" class="mt-1" />
                                 </div>
                                 <div class="md:col-span-2">
@@ -920,8 +923,9 @@ const submit = () => {
                                     <InputError :message="form.errors.public_event_badge" class="mt-1" />
                                 </div>
                                 <div>
-                                    <InputLabel for="public_event_title" value="Judul Halaman" />
+                                    <InputLabel for="public_event_title" value="Judul Halaman (H1)" />
                                     <TextInput id="public_event_title" v-model="form.public_event_title" :uppercase="false" type="text" class="mt-1 block w-full rounded-xl" />
+                                    <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Ditampilkan otomatis huruf kapital sebagai H1 pada halaman /kalender-event.</p>
                                     <InputError :message="form.errors.public_event_title" class="mt-1" />
                                 </div>
                                 <div class="md:col-span-2">
@@ -964,7 +968,7 @@ const submit = () => {
                             </div>
                             <div class="p-6">
                                 <InputLabel for="pengumuman_mitra" value="Isi Pengumuman Mitra" />
-                                <TextareaInput id="pengumuman_mitra" v-model="form.pengumuman_mitra" rows="3" class="mt-1 block w-full rounded-xl" placeholder="Kosongkan jika tidak ada pengumuman aktif." />
+                                <TextareaInput id="pengumuman_mitra" v-model="form.pengumuman_mitra" :uppercase="false" rows="3" class="mt-1 block w-full rounded-xl" placeholder="Kosongkan jika tidak ada pengumuman aktif." />
                                 <InputError :message="form.errors.pengumuman_mitra" class="mt-1" />
                             </div>
                         </section>
@@ -986,7 +990,7 @@ const submit = () => {
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div class="md:col-span-2">
                                         <InputLabel for="kontak_alamat" value="Alamat Kantor" />
-                                        <TextInput id="kontak_alamat" v-model="form.kontak_alamat" type="text" class="mt-1 block w-full rounded-xl" />
+                                        <TextInput id="kontak_alamat" v-model="form.kontak_alamat" :uppercase="false" type="text" class="mt-1 block w-full rounded-xl" />
                                         <InputError :message="form.errors.kontak_alamat" class="mt-1" />
                                     </div>
                                     <div>
@@ -996,7 +1000,7 @@ const submit = () => {
                                     </div>
                                     <div>
                                         <InputLabel for="kontak_telepon" value="Telepon Kontak" />
-                                        <TextInput id="kontak_telepon" v-model="form.kontak_telepon" type="text" class="mt-1 block w-full rounded-xl" />
+                                        <TextInput id="kontak_telepon" v-model="form.kontak_telepon" :uppercase="false" type="text" class="mt-1 block w-full rounded-xl" />
                                         <InputError :message="form.errors.kontak_telepon" class="mt-1" />
                                     </div>
                                     <div class="md:col-span-2">
@@ -1007,14 +1011,27 @@ const submit = () => {
                                 </div>
 
                                 <!-- Mini Footer Preview -->
-                                <div class="rounded-xl bg-[#061B40] text-slate-300 p-4 text-xs space-y-1.5 border border-slate-700/60">
+                                <div class="rounded-xl bg-[#061B40] text-slate-300 border border-slate-700/60 px-5 py-4 space-y-3">
                                     <div class="text-[10px] font-bold uppercase tracking-wider text-teal-300">Pratinjau Ringkas Footer</div>
-                                    <div class="text-white font-bold">{{ form.site_name || 'SITEMO NPP' }} &mdash; <span class="font-normal text-slate-300">{{ form.instansi_nama || 'DISPUSPA Kabupaten Magelang' }}</span></div>
-                                    <div class="text-slate-400">
-                                        {{ [form.kontak_alamat, form.kontak_email, form.kontak_telepon].filter(Boolean).join(' • ') || '-' }}
-                                    </div>
-                                    <div class="text-slate-400">
-                                        &copy; {{ new Date().getFullYear() }} {{ form.instansi_nama || 'DISPUSPA Kabupaten Magelang' }}. {{ form.public_footer_copyright || 'Seluruh hak cipta dilindungi.' }}
+                                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                                        <span class="inline-flex items-center gap-2 self-start sm:self-center shrink-0 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200">
+                                            <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" />
+                                            </svg>
+                                            <span>Kembali ke atas</span>
+                                        </span>
+                                        <div class="flex-1 flex flex-col items-start sm:items-end text-left sm:text-right gap-1">
+                                            <div class="flex flex-wrap items-center sm:justify-end gap-x-2 gap-y-1 text-xs text-slate-300 leading-relaxed">
+                                                <span v-if="form.kontak_alamat">{{ form.kontak_alamat }}</span>
+                                                <span v-if="form.kontak_alamat && (form.kontak_email || form.kontak_telepon)" class="text-slate-500 hidden sm:inline">&bull;</span>
+                                                <span v-if="form.kontak_email" class="whitespace-nowrap">{{ form.kontak_email }}</span>
+                                                <span v-if="form.kontak_email && form.kontak_telepon" class="text-slate-500 hidden sm:inline">&bull;</span>
+                                                <span v-if="form.kontak_telepon" class="whitespace-nowrap">{{ form.kontak_telepon }}</span>
+                                            </div>
+                                            <div class="text-[11px] leading-relaxed text-slate-400">
+                                                &copy; {{ new Date().getFullYear() }} {{ form.instansi_nama || 'DISPUSPA Kabupaten Magelang' }}. {{ form.public_footer_copyright || 'Seluruh hak cipta dilindungi.' }}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>

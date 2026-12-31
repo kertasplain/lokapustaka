@@ -106,23 +106,6 @@ watch(badge, (val) => {
     }
 });
 
-const onSearchInput = (event) => {
-    const el = event.target;
-    const start = el.selectionStart;
-    const end = el.selectionEnd;
-    const upper = el.value.toUpperCase();
-    el.value = upper;
-    search.value = upper;
-
-    try {
-        if (start !== null && end !== null) {
-            el.setSelectionRange(start, end);
-        }
-    } catch {
-        // Abaikan jika browser tidak mendukung setSelectionRange.
-    }
-};
-
 const applyFilters = () => {
     router.get(
         route('data-npp.index'),
@@ -168,7 +151,7 @@ const resetFilters = () => {
                     <div class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-teal-200 ring-1 ring-white/20">
                         {{ $page.props.siteSettings?.public_npp_badge ?? 'Direktori Resmi' }} &middot; {{ formatNumber(publicStats.terverifikasi) }} Terverifikasi
                     </div>
-                    <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
+                    <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight uppercase">
                         {{ $page.props.siteSettings?.public_npp_title ?? 'Direktori Data NPP Kabupaten Magelang' }}
                     </h1>
                     <p class="text-sm sm:text-base text-blue-100 leading-relaxed">
@@ -192,11 +175,10 @@ const resetFilters = () => {
                 <form class="grid grid-cols-1 md:grid-cols-12 gap-3" @submit.prevent="applyFilters">
                     <div class="md:col-span-4 relative">
                         <input
-                            :value="search"
+                            v-model="search"
                             type="text"
                             :placeholder="$page.props.siteSettings?.public_npp_search_placeholder ?? 'Cari nama perpustakaan, NPP, desa, atau alamat...'"
-                            class="w-full rounded-xl border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:border-[#1352B8] focus:ring-[#1352B8] ps-10 py-2.5 uppercase"
-                            @input="onSearchInput"
+                            class="w-full rounded-xl border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:border-[#1352B8] focus:ring-[#1352B8] ps-10 py-2.5"
                         >
                         <svg class="size-4 text-slate-400 absolute left-3.5 top-3" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
@@ -284,7 +266,7 @@ const resetFilters = () => {
                             <span v-if="jenis" class="rounded-full bg-blue-50 dark:bg-blue-950/60 px-2.5 py-1 font-medium text-[#1352B8] dark:text-blue-300">
                                 Jenis: {{ jenisOptions.find(o => o.value === jenis)?.label ?? jenis }}
                             </span>
-                            <span v-if="badge" class="rounded-full bg-teal-50 dark:bg-teal-950/60 px-2.5 py-1 font-medium text-teal-700 dark:text-teal-300 uppercase">
+                            <span v-if="badge" class="rounded-full bg-teal-50 dark:bg-teal-950/60 px-2.5 py-1 font-medium text-teal-700 dark:text-teal-300">
                                 {{ badge === 'tpbis' ? 'Sudah TPBIS' : 'Sudah Akreditasi' }}
                             </span>
                             <span v-if="badge === 'akreditasi' && akreditasi" class="rounded-full bg-amber-50 dark:bg-amber-950/60 px-2.5 py-1 font-medium text-amber-700 dark:text-amber-300">
@@ -344,13 +326,13 @@ const resetFilters = () => {
                     <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-sm">
                         <thead class="bg-slate-50 dark:bg-slate-800/70">
                             <tr>
-                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">NPP</th>
-                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Nama Perpustakaan &amp; Status</th>
-                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Jenis</th>
-                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Wilayah</th>
-                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Akreditasi</th>
-                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Koleksi / Anggota</th>
-                                <th class="px-5 py-3 text-right text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Profil</th>
+                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">NPP</th>
+                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Nama Perpustakaan &amp; Status</th>
+                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Jenis</th>
+                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Wilayah</th>
+                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Akreditasi</th>
+                                <th class="px-5 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Koleksi / Anggota</th>
+                                <th class="px-5 py-3 text-right text-xs font-bold text-slate-500 dark:text-slate-400 tracking-wider">Profil</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">

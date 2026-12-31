@@ -135,6 +135,12 @@ test('superadmin can edit all public frontend copy preserving natural casing and
     $superadmin = User::where('email', 'superadmin@sitemo.test')->firstOrFail();
 
     $customCopy = [
+        'instansi_nama' => 'Dinas Perpustakaan dan Kearsipan Kabupaten Magelang',
+        'hero_badge' => 'DISPUSPA Kabupaten Magelang — Provinsi Jawa Tengah',
+        'hero_title' => 'Basis Data Perpustakaan Kabupaten Magelang',
+        'hero_description' => 'Platform pendataan mandiri berbasis NPP di Kabupaten Magelang.',
+        'pengumuman_mitra' => 'Mohon perbarui rekap kunjungan bulanan tepat waktu.',
+        'kontak_alamat' => 'Jalan Dr. Soetomo 8A, Muntilan 56411',
         'public_topbar_text' => 'Portal Resmi Literasi Kabupaten Magelang',
         'public_nav_beranda' => 'Halaman Utama',
         'public_search_title' => 'Cari Perpustakaan Terdekat',
@@ -149,17 +155,21 @@ test('superadmin can edit all public frontend copy preserving natural casing and
         ->put(route('superadmin.settings.update'), baseSiteSettingsPayload($customCopy))
         ->assertRedirect(route('superadmin.settings.edit'));
 
-    // Ensure normalize-uppercase keeps natural casing for public_* keys
+    // Ensure normalize-uppercase only uppercases hero_title (H1) and preserves natural casing for other settings
     $this->artisan('sitemo:normalize-uppercase')->assertSuccessful();
 
     foreach ($customCopy as $key => $value) {
-        expect(DB::table('site_settings')->where('key', $key)->value('value'))->toBe($value);
+        $expected = $key === 'hero_title' ? mb_strtoupper($value, 'UTF-8') : $value;
+        expect(DB::table('site_settings')->where('key', $key)->value('value'))->toBe($expected);
     }
 
     // Verify all public pages receive the updated siteSettings values
     $this->get('/')
         ->assertOk()
         ->assertInertia(fn ($page) => $page
+            ->where('siteSettings.instansi_nama', $customCopy['instansi_nama'])
+            ->where('siteSettings.kontak_alamat', $customCopy['kontak_alamat'])
+            ->where('siteSettings.hero_title', 'BASIS DATA PERPUSTAKAAN KABUPATEN MAGELANG')
             ->where('siteSettings.public_topbar_text', $customCopy['public_topbar_text'])
             ->where('siteSettings.public_nav_beranda', $customCopy['public_nav_beranda'])
             ->where('siteSettings.public_search_title', $customCopy['public_search_title'])

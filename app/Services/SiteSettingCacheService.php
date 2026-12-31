@@ -16,12 +16,12 @@ class SiteSettingCacheService
      */
     public const DEFAULTS = [
         'site_name' => 'SITEMO NPP',
-        'instansi_nama' => 'DISPUSPA KABUPATEN MAGELANG',
-        'hero_badge' => 'DISPUSPA KABUPATEN MAGELANG — PROVINSI JAWA TENGAH',
+        'instansi_nama' => 'Dinas Perpustakaan dan Kearsipan Kabupaten Magelang',
+        'hero_badge' => 'DISPUSPA Kabupaten Magelang — Provinsi Jawa Tengah',
         'hero_title' => 'DATABASE & VERIFIKASI DIREKTORI PERPUSTAKAAN KABUPATEN MAGELANG',
-        'hero_description' => 'PLATFORM PENDATAAN MANDIRI BERBASIS NOMOR POKOK PERPUSTAKAAN (NPP) UNTUK SELURUH PERPUSTAKAAN DI 21 KECAMATAN SE-KABUPATEN MAGELANG DENGAN VERIFIKASI OLEH BIDANG PERPUSTAKAAN DISPUSPA.',
-        'pengumuman_mitra' => 'MOHON MEMPERBARUI REKAP JUMLAH KUNJUNGAN PERPUSTAKAAN SETIAP 1 BULAN SEKALI UNTUK MENDUKUNG PELAPORAN LITERASI KABUPATEN MAGELANG.',
-        'kontak_alamat' => 'JL. LETNAN TUKIYAT NO. 2, KOTA MUNGKID, KABUPATEN MAGELANG, JAWA TENGAH',
+        'hero_description' => 'Platform pendataan mandiri berbasis Nomor Pokok Perpustakaan (NPP) untuk seluruh perpustakaan di 21 kecamatan se-Kabupaten Magelang dengan verifikasi oleh Bidang Perpustakaan DISPUSPA.',
+        'pengumuman_mitra' => 'Mohon memperbarui rekap jumlah kunjungan perpustakaan setiap 1 bulan sekali untuk mendukung pelaporan literasi Kabupaten Magelang.',
+        'kontak_alamat' => 'Jl. Letnan Tukiyat No. 2, Kota Mungkid, Kabupaten Magelang, Jawa Tengah',
         'kontak_email' => 'dispuspa@magelangkab.go.id',
         'kontak_telepon' => '(0293) 788240',
         'site_logo_path' => '',

@@ -90,19 +90,13 @@ class NormalizeUppercaseDataCommand extends Command
 
         $settingsUpdated = 0;
         DB::table('site_settings')->orderBy('id')->get()->each(function ($row) use (&$settingsUpdated): void {
-            if (
-                in_array($row->key, ['site_logo_path', 'site_favicon_path'], true)
-                || str_starts_with((string) $row->key, 'gowa_')
-                || str_starts_with((string) $row->key, 'google_auth_')
-                || str_starts_with((string) $row->key, 'inlislite_')
-                || str_starts_with((string) $row->key, 'public_')
-            ) {
+            if ($row->key === 'hero_title') {
+                $value = Uppercase::text($row->value) ?? '';
+            } elseif ($row->key === 'kontak_email') {
+                $value = Uppercase::lowercaseEmail($row->value) ?? '';
+            } else {
                 return;
             }
-
-            $value = $row->key === 'kontak_email'
-                ? (Uppercase::lowercaseEmail($row->value) ?? '')
-                : (Uppercase::text($row->value) ?? '');
 
             DB::table('site_settings')->where('id', $row->id)->update(['value' => $value]);
             $settingsUpdated++;

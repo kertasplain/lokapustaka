@@ -813,7 +813,7 @@ test('reminder message formatter resolves cheerful default template and all new 
         ->toContain('besok')
         ->toContain('Jumat, 1 Januari 2027')
         ->toContain('Laskar Pelangi')
-        ->toContain('JL. LETNAN TUKIYAT')
+        ->toContain('Jl. Letnan Tukiyat')
         ->toContain('📚');
 
     app(InlisliteSettingService::class)->update([
