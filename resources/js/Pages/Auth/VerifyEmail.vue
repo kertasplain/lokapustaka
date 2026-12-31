@@ -130,12 +130,12 @@ const activationLinkSent = computed(() => props.status === 'activation-link-sent
         </form>
 
         <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-center">
-            <Link
+            <a
                 :href="route('dashboard')"
                 class="inline-flex w-full items-center justify-center rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition"
             >
                 Saya Sudah Aktivasi &mdash; Lanjut ke Dashboard
-            </Link>
+            </a>
 
             <Link
                 :href="route('logout')"

@@ -30,6 +30,8 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public const DEFAULT_MITRA_PASSWORD = 'dispuspajaya';
 
+    public const ACTIVATION_OPEN_WINDOW_MINUTES = 10;
+
     protected string $guard_name = 'web';
 
     /**
@@ -77,9 +79,19 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'activation_link_opened_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
         ];
+    }
+
+    public function isActivationLinkExpiredAfterOpen(): bool
+    {
+        return $this->activation_link_opened_at !== null
+            && $this->activation_link_opened_at
+                ->copy()
+                ->addMinutes(self::ACTIVATION_OPEN_WINDOW_MINUTES)
+                ->isPast();
     }
 
     public function kabupaten(): BelongsTo

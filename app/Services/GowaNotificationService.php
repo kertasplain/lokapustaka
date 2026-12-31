@@ -88,14 +88,17 @@ class GowaNotificationService
         $siteName = trim((string) ($siteSettings['site_name'] ?? 'SITEMO NPP'));
         $instansi = trim((string) ($siteSettings['instansi_nama'] ?? 'Dinas Perpustakaan dan Kearsipan Kabupaten Magelang'));
         $defaultPassword = User::DEFAULT_MITRA_PASSWORD;
+        $openMinutes = User::ACTIVATION_OPEN_WINDOW_MINUTES;
 
         return <<<TEXT
 Halo *{$user->name}*,
 
 Terima kasih telah mendaftar akun Mitra Perpustakaan pada *{$siteName}* ({$instansi}).
 
-Silakan klik tautan berikut untuk mengaktifkan akun Anda (berlaku selama 24 jam):
+Silakan klik tautan berikut untuk mengaktifkan akun Anda:
 {$activationUrl}
+
+⏳ *Catatan:* Setelah tautan dibuka, tautan akan kedaluwarsa dalam *{$openMinutes} menit*. (Batas maksimal sebelum dibuka: 24 jam.)
 
 Informasi login Anda:
 • Email: {$user->email}
@@ -134,6 +137,8 @@ TEXT;
                 'url' => null,
             ];
         }
+
+        $user->forceFill(['activation_link_opened_at' => null])->save();
 
         $url = $this->buildMitraActivationUrl($user);
         $message = $this->formatMitraActivationMessage($user, $url);

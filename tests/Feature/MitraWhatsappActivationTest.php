@@ -103,8 +103,19 @@ test('activation signed link renders confirmation on GET without mutating and ac
 
     $signedUrl = app(GowaNotificationService::class)->buildMitraActivationUrl($user);
 
-    // Cross-device flow (guest clicking from phone WhatsApp)
-    $this->get($signedUrl)
+    // Cross-device flow: WhatsApp link preview bot must NOT start the 10-minute timer
+    $this->withHeaders(['User-Agent' => 'WhatsApp/2.23.20.0'])
+        ->get($signedUrl)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/ActivateAccount')
+            ->where('state', 'ready')
+        );
+    expect($user->fresh()->activation_link_opened_at)->toBeNull();
+
+    // Real browser open starts the 10-minute timer
+    $this->withHeaders(['User-Agent' => 'Mozilla/5.0 (Linux; Android 14) Chrome/131.0'])
+        ->get($signedUrl)
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Auth/ActivateAccount')
@@ -113,20 +124,28 @@ test('activation signed link renders confirmation on GET without mutating and ac
             ->where('userEmail', 'ahmad@example.com')
             ->where('whatsappNumber', '6285611112222')
             ->where('isAuthenticated', false)
+            ->where('expiryMinutes', 10)
+            ->where('expiresAt', fn (string $val) => $val !== '')
         );
 
-    // GET must not activate (safe against WhatsApp link preview crawler)
+    // GET must not activate (safe against link preview crawlers), and records opened_at
     expect($user->fresh()->email_verified_at)->toBeNull();
+    expect($user->fresh()->activation_link_opened_at)->not->toBeNull();
 
+    // POST auto-logs in newly activated Mitra and redirects straight to dashboard
     $this->post($signedUrl)
-        ->assertRedirect(route('login'))
-        ->assertSessionHas('login_email', 'ahmad@example.com')
+        ->assertRedirect(route('mitra.dashboard'))
         ->assertSessionHas('success');
 
+    $this->assertAuthenticatedAs($user->fresh());
     expect($user->fresh()->email_verified_at)->not->toBeNull();
     Event::assertDispatched(Verified::class, fn (Verified $event) => $event->user->id === $user->id);
 
-    // Re-opening link shows already_verified
+    // Re-opening link while authenticated redirects straight to dashboard
+    $this->get($signedUrl)->assertRedirect(route('mitra.dashboard'));
+
+    // Re-opening link as guest shows already_verified
+    $this->post('/logout');
     $this->get($signedUrl)
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -134,7 +153,7 @@ test('activation signed link renders confirmation on GET without mutating and ac
             ->where('state', 'already_verified')
         );
 
-    // Same-device authenticated activation redirects straight to dashboard
+    // Inertia POST uses 409 X-Inertia-Location full-page redirect (prevents white modal overlay)
     $user2 = User::factory()->mitra()->unverified()->create([
         'email' => 'budi.same@example.com',
         'whatsapp_number' => '6285633334444',
@@ -143,11 +162,71 @@ test('activation signed link renders confirmation on GET without mutating and ac
     $signedUrl2 = app(GowaNotificationService::class)->buildMitraActivationUrl($user2);
 
     $this->actingAs($user2)
+        ->withHeaders(['X-Inertia' => 'true'])
         ->post($signedUrl2)
-        ->assertRedirect(route('dashboard'))
-        ->assertSessionHas('success');
+        ->assertStatus(409)
+        ->assertHeader('X-Inertia-Location', route('mitra.dashboard'));
 
     expect($user2->fresh()->email_verified_at)->not->toBeNull();
+});
+
+test('activation link expires 10 minutes after being opened and resets on resend', function () {
+    $this->seed([WilayahSeeder::class, RolePermissionSeeder::class]);
+    enableGowaForActivation();
+
+    Http::fake([
+        'http://gowa.internal:3000/send/message' => Http::response(['code' => 'SUCCESS'], 200),
+    ]);
+
+    $user = User::factory()->mitra()->unverified()->create([
+        'email' => 'expire10@example.com',
+        'whatsapp_number' => '6285712340000',
+    ]);
+    $user->assignRole(UserRole::Mitra->value);
+
+    $signedUrl = app(GowaNotificationService::class)->buildMitraActivationUrl($user);
+
+    // First open starts the 10-minute window
+    $this->get($signedUrl)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/ActivateAccount')
+            ->where('state', 'ready')
+        );
+
+    // After 11 minutes, link is expired
+    $this->travel(11)->minutes();
+
+    $this->get($signedUrl)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/ActivateAccount')
+            ->where('state', 'expired')
+        );
+
+    $this->post($signedUrl)
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('error');
+
+    expect($user->fresh()->email_verified_at)->toBeNull();
+
+    // Resend resets activation_link_opened_at so new link works again
+    $this->actingAs($user)
+        ->post(route('mitra.activation.resend'), [
+            'whatsapp_number' => '085712340000',
+        ])
+        ->assertRedirect(route('verification.notice'))
+        ->assertSessionHas('status', 'activation-link-sent');
+
+    expect($user->fresh()->activation_link_opened_at)->toBeNull();
+
+    $newSignedUrl = app(GowaNotificationService::class)->buildMitraActivationUrl($user->fresh());
+    $this->get($newSignedUrl)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/ActivateAccount')
+            ->where('state', 'ready')
+        );
 });
 
 test('tampered or expired activation link is rejected', function () {
