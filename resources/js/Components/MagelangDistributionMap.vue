@@ -475,6 +475,27 @@ const updateTileLayer = () => {
     }).addTo(mapInstance);
 };
 
+const getOutsideMaskStyle = () => ({
+    fillColor: isDark.value ? '#020617' : '#cbd5e1',
+    fillOpacity: isDark.value ? 0.80 : 0.76,
+});
+
+const getKabupatenBorderStyle = () => ({
+    color: isDark.value ? '#60a5fa' : '#082558',
+    weight: 2.5,
+    dashArray: '6 4',
+    fill: false,
+});
+
+const updateKabupatenThemeStyles = () => {
+    if (outsideMaskLayer) {
+        outsideMaskLayer.setStyle(getOutsideMaskStyle());
+    }
+    if (kabupatenLayer) {
+        kabupatenLayer.setStyle(getKabupatenBorderStyle());
+    }
+};
+
 const renderKabupatenBoundary = () => {
     if (!mapInstance) return;
     if (outsideMaskLayer) {
@@ -497,8 +518,7 @@ const renderKabupatenBoundary = () => {
             stroke: false,
             fill: true,
             fillRule: 'evenodd',
-            fillColor: isDark.value ? '#020617' : '#cbd5e1',
-            fillOpacity: isDark.value ? 0.80 : 0.76,
+            ...getOutsideMaskStyle(),
         }).addTo(mapInstance);
     }
 
@@ -506,12 +526,7 @@ const renderKabupatenBoundary = () => {
         pane: 'kabupatenBoundaryPane',
         renderer: boundarySvgRenderer,
         interactive: false,
-        style: () => ({
-            color: isDark.value ? '#60a5fa' : '#082558',
-            weight: 2.5,
-            dashArray: '6 4',
-            fill: false,
-        }),
+        style: getKabupatenBorderStyle,
     }).addTo(mapInstance);
 };
 
@@ -685,7 +700,7 @@ onMounted(() => {
 });
 
 watch(isDark, () => {
-    renderKabupatenBoundary();
+    updateKabupatenThemeStyles();
 });
 
 watch(selectedKecamatanFilter, (nextVal) => {
@@ -800,11 +815,13 @@ onBeforeUnmount(() => {
         <!-- Map + Detail Panel -->
         <div class="grid grid-cols-1 lg:grid-cols-12">
             <!-- Interactive Leaflet Map -->
-            <div class="lg:col-span-7 relative z-0 isolate min-h-[460px] sm:min-h-[580px] bg-slate-100 dark:bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800">
+            <div
+                class="lg:col-span-7 relative z-0 isolate overflow-hidden min-h-[460px] sm:min-h-[580px] bg-slate-100 dark:bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800"
+                :class="{ 'osm-dark-tiles': isDark }"
+            >
                 <div
                     ref="mapContainer"
                     class="w-full h-[460px] sm:h-[580px]"
-                    :class="{ 'osm-dark-tiles': isDark }"
                 />
 
                 <!-- Compact Legend -->
