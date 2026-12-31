@@ -7,6 +7,7 @@ use App\Http\Controllers\BidangPerpustakaan\VerifikasiController as BidangVerifi
 use App\Http\Controllers\CalendarEventController;
 use App\Http\Controllers\DashboardRedirectController;
 use App\Http\Controllers\DataNppController;
+use App\Http\Controllers\InvalidWhatsappMemberController;
 use App\Http\Controllers\Mitra\DashboardController as MitraDashboardController;
 use App\Http\Controllers\Mitra\KlaimPerpustakaanController as MitraKlaimController;
 use App\Http\Controllers\Mitra\KunjunganBulananController as MitraKunjunganBulananController;
@@ -62,6 +63,18 @@ Route::middleware([
         Route::delete('/{event}', [CalendarEventController::class, 'destroy'])->name('destroy');
         Route::post('/{event}/notify', [CalendarEventController::class, 'notify'])->name('notify');
     });
+
+    Route::prefix('pemustaka-wa-tidak-valid')
+        ->name('invalid-whatsapp.')
+        ->middleware(['role:superadmin|admin_bidang_perpustakaan'])
+        ->group(function () {
+            Route::get('/', [InvalidWhatsappMemberController::class, 'index'])->name('index');
+            Route::get('/export', [InvalidWhatsappMemberController::class, 'export'])->name('export');
+            Route::post('/notify-admin', [InvalidWhatsappMemberController::class, 'notifyAdmin'])->name('notify-admin');
+            Route::post('/{member}/notify', [InvalidWhatsappMemberController::class, 'notifySingle'])->name('notify');
+            Route::patch('/{member}/resolve', [InvalidWhatsappMemberController::class, 'resolve'])->name('resolve');
+            Route::patch('/{member}/reopen', [InvalidWhatsappMemberController::class, 'reopen'])->name('reopen');
+        });
 
     Route::prefix('superadmin')->name('superadmin.')->middleware(['role:superadmin'])->group(function () {
         Route::get('/dashboard', [SuperadminDashboardController::class, 'index'])->name('dashboard');

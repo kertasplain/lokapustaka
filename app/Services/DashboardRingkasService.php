@@ -6,6 +6,7 @@ use App\Enums\StatusAkreditasi;
 use App\Enums\StatusVerifikasi;
 use App\Models\CalendarEvent;
 use App\Models\Desa;
+use App\Models\InlisliteInvalidWhatsappMember;
 use App\Models\InlisliteReminderLog;
 use App\Models\Kecamatan;
 use App\Models\KunjunganBulanan;
@@ -90,6 +91,7 @@ class DashboardRingkasService
             'sirkulasi_bulan_ini' => (int) ($snapshot['sirkulasi_bulan_ini'] ?? 0),
             'reminder_sent_today' => $reminderSentToday,
             'reminder_failed_today' => $reminderFailedToday,
+            'invalid_whatsapp_pending' => InlisliteInvalidWhatsappMember::pending()->count(),
         ];
     }
 

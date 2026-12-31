@@ -45,6 +45,10 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+    invalidWhatsappStats: {
+        type: Object,
+        default: null,
+    },
     globalStats: {
         type: Object,
         default: null,
@@ -249,6 +253,12 @@ const claimStatusClass = (status) => {
                                 class="inline-flex items-center rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#082558] shadow hover:bg-blue-50 transition"
                             >
                                 Buka Antrean Verifikasi ({{ bidangStats.pending }})
+                            </Link>
+                            <Link
+                                :href="route('invalid-whatsapp.index')"
+                                class="inline-flex items-center rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/25 transition"
+                            >
+                                Pembaruan Nomor WA ({{ formatNumber(invalidWhatsappStats?.pending ?? 0) }})
                             </Link>
                         </div>
 
@@ -473,24 +483,46 @@ const claimStatusClass = (status) => {
                 </template>
 
                 <!-- Admin Bidang Perpustakaan Stats -->
-                <div v-if="bidangStats" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
-                        <div class="text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">Menunggu Verifikasi</div>
-                        <div class="mt-2 text-3xl font-extrabold text-amber-600 dark:text-amber-400">{{ formatNumber(bidangStats.pending) }}</div>
+                <template v-if="bidangStats">
+                    <div
+                        v-if="(invalidWhatsappStats?.pending ?? 0) > 0"
+                        class="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-5 flex flex-wrap items-center justify-between gap-4 text-sm text-rose-900 dark:text-rose-200"
+                    >
+                        <div class="space-y-1">
+                            <p class="font-bold">
+                                Pengingat: {{ formatNumber(invalidWhatsappStats.pending) }} Pemustaka Perlu Memperbarui Nomor WhatsApp
+                            </p>
+                            <p class="text-xs text-rose-800/90 dark:text-rose-300">
+                                Mohon bantu menginformasikan pemustaka tersebut untuk memperbarui nomor WhatsApp aktif di data anggota INLISLite (Belum terdaftar WA: {{ formatNumber(invalidWhatsappStats.not_on_whatsapp) }}, Nomor kosong/salah format: {{ formatNumber(invalidWhatsappStats.invalid_format) }}).
+                            </p>
+                        </div>
+                        <Link
+                            :href="route('invalid-whatsapp.index')"
+                            class="shrink-0 inline-flex items-center rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow hover:bg-rose-700 transition"
+                        >
+                            Lihat Daftar Pemustaka &rarr;
+                        </Link>
                     </div>
-                    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
-                        <div class="text-xs font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">Perlu Revisi</div>
-                        <div class="mt-2 text-3xl font-extrabold text-rose-600 dark:text-rose-400">{{ formatNumber(bidangStats.revision) }}</div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
+                            <div class="text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">Menunggu Verifikasi</div>
+                            <div class="mt-2 text-3xl font-extrabold text-amber-600 dark:text-amber-400">{{ formatNumber(bidangStats.pending) }}</div>
+                        </div>
+                        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
+                            <div class="text-xs font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">Perlu Revisi</div>
+                            <div class="mt-2 text-3xl font-extrabold text-rose-600 dark:text-rose-400">{{ formatNumber(bidangStats.revision) }}</div>
+                        </div>
+                        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
+                            <div class="text-xs font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Terverifikasi</div>
+                            <div class="mt-2 text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">{{ formatNumber(bidangStats.verified) }}</div>
+                        </div>
+                        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
+                            <div class="text-xs font-semibold uppercase tracking-wide text-[#1352B8] dark:text-blue-400">Total Pengajuan</div>
+                            <div class="mt-2 text-3xl font-extrabold text-[#082558] dark:text-white">{{ formatNumber(bidangStats.total_pengajuan) }}</div>
+                        </div>
                     </div>
-                    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
-                        <div class="text-xs font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Terverifikasi</div>
-                        <div class="mt-2 text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">{{ formatNumber(bidangStats.verified) }}</div>
-                    </div>
-                    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm p-5">
-                        <div class="text-xs font-semibold uppercase tracking-wide text-[#1352B8] dark:text-blue-400">Total Pengajuan</div>
-                        <div class="mt-2 text-3xl font-extrabold text-[#082558] dark:text-white">{{ formatNumber(bidangStats.total_pengajuan) }}</div>
-                    </div>
-                </div>
+                </template>
 
                 <!-- INLISLite v3.3 Summary (Pustakawan & Superadmin) -->
                 <section v-if="inlisliteSummary" class="space-y-4">
@@ -520,6 +552,13 @@ const claimStatusClass = (status) => {
                                 <span class="size-1.5 rounded-full" :class="inlisliteSummary.is_configured ? 'bg-emerald-500' : 'bg-amber-500'" />
                                 {{ inlisliteSummary.is_configured ? 'INLISLite Terhubung' : 'Belum Dikonfigurasi' }}
                             </span>
+                            <Link
+                                v-if="$page.props.authRole?.is_superadmin && (inlisliteSummary.invalid_whatsapp_pending ?? 0) > 0"
+                                :href="route('invalid-whatsapp.index')"
+                                class="inline-flex items-center rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition"
+                            >
+                                Perlu Update WA: {{ formatNumber(inlisliteSummary.invalid_whatsapp_pending) }} &rarr;
+                            </Link>
                             <Link
                                 v-if="$page.props.authRole?.is_superadmin"
                                 :href="route('superadmin.inlislite.edit')"

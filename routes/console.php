@@ -39,3 +39,9 @@ Schedule::command('events:notify-upcoming --scheduled')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping()
     ->runInBackground();
+
+Schedule::command('inlislite:notify-invalid-whatsapp --scheduled')
+    ->everyMinute()
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping()
+    ->runInBackground();

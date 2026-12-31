@@ -18,6 +18,7 @@ class InlisliteReminderService
         private readonly GowaNotificationService $gowaNotifier,
         private readonly GowaSettingService $gowaSettings,
         private readonly SiteSettingCacheService $siteSettings,
+        private readonly InvalidWhatsappMemberService $invalidWhatsappService,
     ) {}
 
     /**
@@ -374,6 +375,15 @@ class InlisliteReminderService
                     'sent_at' => null,
                     'triggered_by' => $triggeredBy?->id,
                 ]);
+                $this->invalidWhatsappService->recordFailure(
+                    $group['member_no'],
+                    $group['member_name'],
+                    $group['raw_phone'] ?: null,
+                    'Nomor WhatsApp anggota kosong atau tidak valid.',
+                    null,
+                    $fetch['due_date'],
+                    $booksSummary,
+                );
                 $failed++;
 
                 continue;
@@ -401,6 +411,7 @@ class InlisliteReminderService
                     'sent_at' => now(),
                     'triggered_by' => $triggeredBy?->id,
                 ]);
+                $this->invalidWhatsappService->autoResolveOnSuccess($group['member_no']);
                 $sent++;
             } else {
                 Log::warning('Gagal mengirim reminder INLISLite ke anggota.', [
@@ -423,6 +434,15 @@ class InlisliteReminderService
                     'sent_at' => null,
                     'triggered_by' => $triggeredBy?->id,
                 ]);
+                $this->invalidWhatsappService->recordFailure(
+                    $group['member_no'],
+                    $group['member_name'],
+                    $group['normalized_phone'],
+                    $sendResult['error'],
+                    $sendResult['status'],
+                    $fetch['due_date'],
+                    $booksSummary,
+                );
                 $failed++;
             }
         }

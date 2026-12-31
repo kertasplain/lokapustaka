@@ -67,14 +67,14 @@ const navItemClass = (active) =>
             </div>
 
             <!-- Navigation Links -->
-            <nav class="flex-1 overflow-y-auto px-3 py-5 space-y-6 text-sm font-medium">
+            <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-4 text-sm font-medium">
                 <div class="space-y-1">
                     <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-300/80">
                         Menu Utama
                     </div>
                     <Link
                         :href="route('dashboard')"
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                         :class="navItemClass(route().current('dashboard') || route().current('*.dashboard'))"
                         @click="sidebarOpen = false"
                     >
@@ -88,14 +88,14 @@ const navItemClass = (active) =>
                 <!-- Mitra Menu -->
                 <div
                     v-if="!$page.props.authRole?.is_superadmin && ($page.props.authRole?.is_mitra || $page.props.authRole?.permissions?.includes('perpustakaan.create'))"
-                    class="space-y-1"
+                    class="space-y-1 border-t border-white/10 pt-3.5"
                 >
                     <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-300/80">
                         Unit Perpustakaan
                     </div>
                     <Link
                         :href="route('mitra.perpustakaan.index')"
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                         :class="navItemClass(route().current('mitra.perpustakaan.index') || route().current('mitra.perpustakaan.show') || route().current('mitra.perpustakaan.edit'))"
                         @click="sidebarOpen = false"
                     >
@@ -107,7 +107,7 @@ const navItemClass = (active) =>
                     <Link
                         v-if="$page.props.authRole?.can_create_perpustakaan !== false"
                         :href="route('mitra.perpustakaan.create')"
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                         :class="navItemClass(route().current('mitra.perpustakaan.create'))"
                         @click="sidebarOpen = false"
                     >
@@ -121,14 +121,14 @@ const navItemClass = (active) =>
                 <!-- Admin Bidang Perpustakaan Menu -->
                 <div
                     v-if="!$page.props.authRole?.is_superadmin && ($page.props.authRole?.is_admin_bidang || $page.props.authRole?.permissions?.includes('perpustakaan.verify') || $page.props.authRole?.permissions?.includes('perpustakaan.badge'))"
-                    class="space-y-1"
+                    class="space-y-1 border-t border-white/10 pt-3.5"
                 >
                     <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-300/80">
-                        Bidang Perpustakaan
+                        Verifikasi &amp; Mitra
                     </div>
                     <Link
                         :href="route('bidang.verifikasi.index')"
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                         :class="navItemClass(route().current('bidang.verifikasi.*'))"
                         @click="sidebarOpen = false"
                     >
@@ -139,7 +139,7 @@ const navItemClass = (active) =>
                     </Link>
                     <Link
                         :href="route('bidang.klaim.index')"
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                         :class="navItemClass(route().current('bidang.klaim.*'))"
                         @click="sidebarOpen = false"
                     >
@@ -150,17 +150,38 @@ const navItemClass = (active) =>
                     </Link>
                 </div>
 
+                <!-- Admin Bidang: Layanan Pemustaka -->
+                <div
+                    v-if="!$page.props.authRole?.is_superadmin && $page.props.authRole?.is_admin_bidang"
+                    class="space-y-1 border-t border-white/10 pt-3.5"
+                >
+                    <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-300/80">
+                        Layanan Pemustaka
+                    </div>
+                    <Link
+                        :href="route('invalid-whatsapp.index')"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
+                        :class="navItemClass(route().current('invalid-whatsapp.*'))"
+                        @click="sidebarOpen = false"
+                    >
+                        <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+                        </svg>
+                        <span>Pembaruan Nomor WA</span>
+                    </Link>
+                </div>
+
                 <!-- Pustakawan Menu -->
                 <div
                     v-if="!$page.props.authRole?.is_superadmin && ($page.props.authRole?.is_pustakawan || $page.props.authRole?.permissions?.includes('event.manage'))"
-                    class="space-y-1"
+                    class="space-y-1 border-t border-white/10 pt-3.5"
                 >
                     <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-300/80">
-                        Calendar of Event
+                        Kegiatan
                     </div>
                     <Link
                         :href="route('events.index')"
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                        class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                         :class="navItemClass(route().current('events.*'))"
                         @click="sidebarOpen = false"
                     >
@@ -173,13 +194,14 @@ const navItemClass = (active) =>
 
                 <!-- Superadmin Menu -->
                 <template v-if="$page.props.authRole?.is_superadmin">
-                    <div class="space-y-1">
+                    <!-- 1. Direktori & Kegiatan -->
+                    <div class="space-y-1 border-t border-white/10 pt-3.5">
                         <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-300/80">
-                            Pendataan NPP
+                            Direktori &amp; Kegiatan
                         </div>
                         <Link
                             :href="route('superadmin.perpustakaan.index')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                             :class="navItemClass(route().current('superadmin.perpustakaan.*'))"
                             @click="sidebarOpen = false"
                         >
@@ -190,7 +212,7 @@ const navItemClass = (active) =>
                         </Link>
                         <Link
                             :href="route('superadmin.perpusnas-sync.index')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                             :class="navItemClass(route().current('superadmin.perpusnas-sync.*'))"
                             @click="sidebarOpen = false"
                         >
@@ -200,32 +222,8 @@ const navItemClass = (active) =>
                             <span>Sinkronisasi Perpusnas</span>
                         </Link>
                         <Link
-                            :href="route('superadmin.jenis-perpustakaan.index')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
-                            :class="navItemClass(route().current('superadmin.jenis-perpustakaan.*'))"
-                            @click="sidebarOpen = false"
-                        >
-                            <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z" />
-                            </svg>
-                            <span>Master Jenis Perpustakaan</span>
-                        </Link>
-                        <Link
-                            :href="route('superadmin.wilayah.index')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
-                            :class="navItemClass(route().current('superadmin.wilayah.*'))"
-                            @click="sidebarOpen = false"
-                        >
-                            <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
-                            </svg>
-                            <span>Master Wilayah &amp; Desa</span>
-                        </Link>
-                        <Link
                             :href="route('events.index')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                             :class="navItemClass(route().current('events.*'))"
                             @click="sidebarOpen = false"
                         >
@@ -236,13 +234,85 @@ const navItemClass = (active) =>
                         </Link>
                     </div>
 
-                    <div class="space-y-1">
+                    <!-- 2. Data Master -->
+                    <div class="space-y-1 border-t border-white/10 pt-3.5">
+                        <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-300/80">
+                            Data Master
+                        </div>
+                        <Link
+                            :href="route('superadmin.jenis-perpustakaan.index')"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
+                            :class="navItemClass(route().current('superadmin.jenis-perpustakaan.*'))"
+                            @click="sidebarOpen = false"
+                        >
+                            <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z" />
+                            </svg>
+                            <span>Jenis Perpustakaan</span>
+                        </Link>
+                        <Link
+                            :href="route('superadmin.wilayah.index')"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
+                            :class="navItemClass(route().current('superadmin.wilayah.*'))"
+                            @click="sidebarOpen = false"
+                        >
+                            <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                            </svg>
+                            <span>Wilayah &amp; Desa</span>
+                        </Link>
+                    </div>
+
+                    <!-- 3. Layanan INLISLite & WA -->
+                    <div class="space-y-1 border-t border-white/10 pt-3.5">
+                        <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-300/80">
+                            Layanan INLISLite &amp; WA
+                        </div>
+                        <Link
+                            :href="route('superadmin.inlislite.edit')"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
+                            :class="navItemClass(route().current('superadmin.inlislite.*'))"
+                            @click="sidebarOpen = false"
+                        >
+                            <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
+                            </svg>
+                            <span>Reminder INLISLite (SSH)</span>
+                        </Link>
+                        <Link
+                            :href="route('invalid-whatsapp.index')"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
+                            :class="navItemClass(route().current('invalid-whatsapp.*'))"
+                            @click="sidebarOpen = false"
+                        >
+                            <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+                            </svg>
+                            <span>Pembaruan Nomor WA</span>
+                        </Link>
+                        <Link
+                            :href="route('superadmin.gowa.edit')"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
+                            :class="navItemClass(route().current('superadmin.gowa.*'))"
+                            @click="sidebarOpen = false"
+                        >
+                            <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 9.75a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375m-13.5 3.01c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 0 1 .778-.332 48.294 48.294 0 0 0 5.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" />
+                            </svg>
+                            <span>Notifikasi WhatsApp (GOWA)</span>
+                        </Link>
+                    </div>
+
+                    <!-- 4. Administrasi & RBAC -->
+                    <div class="space-y-1 border-t border-white/10 pt-3.5">
                         <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-300/80">
                             Administrasi &amp; RBAC
                         </div>
                         <Link
                             :href="route('superadmin.users.index')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                             :class="navItemClass(route().current('superadmin.users.*') || route().current('superadmin.admin-bidang.*'))"
                             @click="sidebarOpen = false"
                         >
@@ -253,7 +323,7 @@ const navItemClass = (active) =>
                         </Link>
                         <Link
                             :href="route('superadmin.klaim.index')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                             :class="navItemClass(route().current('superadmin.klaim.*'))"
                             @click="sidebarOpen = false"
                         >
@@ -264,7 +334,7 @@ const navItemClass = (active) =>
                         </Link>
                         <Link
                             :href="route('superadmin.roles.index')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                             :class="navItemClass(route().current('superadmin.roles.*'))"
                             @click="sidebarOpen = false"
                         >
@@ -273,9 +343,16 @@ const navItemClass = (active) =>
                             </svg>
                             <span>Role &amp; Hak Akses</span>
                         </Link>
+                    </div>
+
+                    <!-- 5. Pengaturan Sistem -->
+                    <div class="space-y-1 border-t border-white/10 pt-3.5">
+                        <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-blue-300/80">
+                            Pengaturan Sistem
+                        </div>
                         <Link
                             :href="route('superadmin.settings.edit')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                             :class="navItemClass(route().current('superadmin.settings.*'))"
                             @click="sidebarOpen = false"
                         >
@@ -286,30 +363,8 @@ const navItemClass = (active) =>
                             <span>Pengaturan Website</span>
                         </Link>
                         <Link
-                            :href="route('superadmin.gowa.edit')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
-                            :class="navItemClass(route().current('superadmin.gowa.*'))"
-                            @click="sidebarOpen = false"
-                        >
-                            <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 9.75a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375m-13.5 3.01c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 0 1 .778-.332 48.294 48.294 0 0 0 5.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" />
-                            </svg>
-                            <span>Notifikasi WhatsApp (GOWA)</span>
-                        </Link>
-                        <Link
-                            :href="route('superadmin.inlislite.edit')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
-                            :class="navItemClass(route().current('superadmin.inlislite.*'))"
-                            @click="sidebarOpen = false"
-                        >
-                            <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
-                            </svg>
-                            <span>Reminder INLISLite (SSH)</span>
-                        </Link>
-                        <Link
                             :href="route('superadmin.google-auth.edit')"
-                            class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition"
+                            class="flex items-center gap-3 rounded-xl px-3 py-2 transition"
                             :class="navItemClass(route().current('superadmin.google-auth.*'))"
                             @click="sidebarOpen = false"
                         >
