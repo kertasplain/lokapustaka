@@ -237,7 +237,7 @@ const continueWithGoogle = () => {
             </div>
 
             <div class="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
-                Setelah mendaftar, silakan klik <strong>tautan aktivasi yang dikirim melalui WhatsApp</strong> untuk mengaktifkan akun Anda. Kata sandi default akun Mitra Perpustakaan baru adalah <code class="font-bold px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60">dispuspajaya</code> dan dapat diubah kapan saja melalui menu <strong>Profil &amp; Keamanan</strong>.
+                Setelah mendaftar, silakan klik <strong>tautan aktivasi yang dikirim melalui WhatsApp</strong> untuk mengaktifkan akun Anda.
             </div>
 
             <!-- Hubungkan dengan Perpustakaan yang Sudah Ada -->
@@ -350,12 +350,9 @@ const continueWithGoogle = () => {
 
         <!-- Mode Daftar dengan Akun Google -->
         <div v-else class="space-y-4">
-            <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed space-y-1.5">
+            <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 <p>
                     Nama lengkap dan alamat email akan diambil otomatis dari akun Google yang Anda pilih. Mendukung akun <strong>@gmail.com</strong> maupun akun Google instansi/sekolah.
-                </p>
-                <p>
-                    Akun Mitra baru juga otomatis memperoleh kata sandi default <code class="font-bold px-1 py-0.5 rounded bg-slate-200 dark:bg-slate-700">dispuspajaya</code> untuk masuk menggunakan email &amp; kata sandi standar (dapat diubah melalui menu <strong>Profil &amp; Keamanan</strong>).
                 </p>
             </div>
 
