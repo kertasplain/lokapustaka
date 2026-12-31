@@ -35,6 +35,8 @@ const form = useForm({
     npp: props.perpustakaan?.npp ?? '',
     nama: props.perpustakaan?.nama ?? '',
     jenis_perpustakaan: props.perpustakaan?.jenis_perpustakaan ?? 'umum',
+    sub_jenis_perpustakaan: props.perpustakaan?.sub_jenis_perpustakaan ?? '',
+    lembaga_induk: props.perpustakaan?.lembaga_induk ?? '',
     status_kelembagaan: props.perpustakaan?.status_kelembagaan ?? '',
     nama_pengelola: props.perpustakaan?.nama_pengelola ?? '',
     kontak_pengelola: props.perpustakaan?.kontak_pengelola ?? '',
@@ -162,6 +164,16 @@ const submit = (action) => {
                                     </option>
                                 </select>
                                 <InputError :message="form.errors.jenis_perpustakaan" class="mt-1" />
+                            </div>
+                            <div>
+                                <InputLabel for="sub_jenis_perpustakaan" value="Sub Jenis Perpustakaan" />
+                                <TextInput id="sub_jenis_perpustakaan" v-model="form.sub_jenis_perpustakaan" type="text" class="mt-1 block w-full" placeholder="Contoh: SD / SMP / SMA / Kelurahan/Desa / TBM" />
+                                <InputError :message="form.errors.sub_jenis_perpustakaan" class="mt-1" />
+                            </div>
+                            <div>
+                                <InputLabel for="lembaga_induk" value="Lembaga Induk" />
+                                <TextInput id="lembaga_induk" v-model="form.lembaga_induk" type="text" class="mt-1 block w-full" placeholder="Contoh: SDN 1 Muntilan / Pemerintah Desa" />
+                                <InputError :message="form.errors.lembaga_induk" class="mt-1" />
                             </div>
                             <div>
                                 <InputLabel for="status_kelembagaan" value="Status Kelembagaan" />

@@ -94,6 +94,14 @@ const normalizeWebsiteUrl = (url) => {
                             <dd class="font-medium text-slate-900 dark:text-white text-right">{{ library.jenis_label }}</dd>
                         </div>
                         <div class="flex justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
+                            <dt class="text-slate-500 dark:text-slate-400">Sub Jenis</dt>
+                            <dd class="font-medium text-slate-900 dark:text-white text-right">{{ library.sub_jenis_perpustakaan || '-' }}</dd>
+                        </div>
+                        <div class="flex justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
+                            <dt class="text-slate-500 dark:text-slate-400">Lembaga Induk</dt>
+                            <dd class="font-medium text-slate-900 dark:text-white text-right">{{ library.lembaga_induk || '-' }}</dd>
+                        </div>
+                        <div class="flex justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
                             <dt class="text-slate-500 dark:text-slate-400">Kelembagaan</dt>
                             <dd class="font-medium text-slate-900 dark:text-white text-right">{{ library.status_kelembagaan || '-' }}</dd>
                         </div>

@@ -287,7 +287,7 @@ const filteredKecamatanGroups = computed(() => {
             const items = !query
                 ? group.items
                 : group.items.filter((lib) =>
-                    [lib.nama, lib.desa, lib.npp, lib.alamat]
+                    [lib.nama, lib.sub_jenis_perpustakaan, lib.lembaga_induk, lib.desa, lib.npp, lib.alamat]
                         .some((field) => String(field ?? '').toLowerCase().includes(query)),
                 );
 
@@ -413,9 +413,11 @@ const extractLatLngRings = (feature) => {
 
 const buildLibraryPointTooltipHtml = (pt) => {
     const wilayah = [pt.desa, pt.kecamatan].filter(Boolean).map(formatKecamatanName).join(', ');
+    const meta = [pt.sub_jenis_perpustakaan, pt.lembaga_induk].filter(Boolean).map(escapeHtml).join(' • ');
     return `
-        <div style="font-family: inherit; min-width: 185px; line-height: 1.4;">
+        <div style="font-family: inherit; min-width: 190px; max-width: 260px; line-height: 1.4;">
             <div style="font-weight: 800; font-size: 12px; color: #082558;">${escapeHtml(pt.nama)}</div>
+            ${meta ? `<div style="font-size: 10px; color: #0f766e; font-weight: 600; margin-top: 2px;">${meta}</div>` : ''}
             <div style="font-size: 11px; color: #334155; margin-top: 2px;">${escapeHtml(wilayah || '-')}</div>
             <div style="font-size: 10px; font-family: monospace; color: #64748b; margin-top: 2px;">${Number(pt.lat).toFixed(6)}, ${Number(pt.lng).toFixed(6)}</div>
         </div>
@@ -454,6 +456,8 @@ const buildLibraryPointPopupHtml = (pt) => {
             ${pt.npp ? `<div style="font-family: monospace; font-size: 11px; color: #1352B8; font-weight: 700; margin-top: 2px;">NPP: ${escapeHtml(pt.npp)}</div>` : ''}
             <div style="font-size: 11px; color: #475569; margin-top: 4px;">
                 ${pt.jenis_label ? `<div><strong>Jenis:</strong> ${escapeHtml(pt.jenis_label)}</div>` : ''}
+                ${pt.sub_jenis_perpustakaan ? `<div style="margin-top:2px;"><strong>Sub Jenis:</strong> ${escapeHtml(pt.sub_jenis_perpustakaan)}</div>` : ''}
+                ${pt.lembaga_induk ? `<div style="margin-top:2px;"><strong>Lembaga Induk:</strong> ${escapeHtml(pt.lembaga_induk)}</div>` : ''}
                 ${pt.alamat ? `<div style="margin-top:2px;"><strong>Alamat:</strong> ${escapeHtml(pt.alamat)}</div>` : ''}
                 <div style="margin-top:2px;font-family:monospace;color:#64748b;"><strong>Koordinat:</strong> ${latStr}, ${lngStr}</div>
             </div>
@@ -1041,12 +1045,21 @@ onBeforeUnmount(() => {
                                         <div class="text-xs font-bold text-slate-900 dark:text-white leading-snug line-clamp-2">
                                             {{ lib.nama }}
                                         </div>
+                                        <div v-if="lib.lembaga_induk" class="text-[10px] text-slate-600 dark:text-slate-300 truncate" :title="lib.lembaga_induk">
+                                            {{ lib.lembaga_induk }}
+                                        </div>
                                         <div class="text-[10px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                                             <span v-if="lib.desa">{{ formatKecamatanName(lib.desa) }}</span>
                                             <span v-if="lib.desa && lib.npp">&middot;</span>
                                             <span v-if="lib.npp" class="font-mono">{{ lib.npp }}</span>
                                         </div>
                                         <div class="flex flex-wrap items-center gap-1 pt-0.5">
+                                            <span
+                                                v-if="lib.sub_jenis_perpustakaan"
+                                                class="inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-bold bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20 dark:bg-indigo-950/60 dark:text-indigo-300"
+                                            >
+                                                {{ lib.sub_jenis_perpustakaan }}
+                                            </span>
                                             <span
                                                 class="inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-bold ring-1 ring-inset"
                                                 :class="statusPillClass(lib.status)"

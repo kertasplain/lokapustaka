@@ -140,6 +140,8 @@ const destroyItem = () => {
                         <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-3 border-b border-gray-200 dark:border-gray-700 pb-2">Identitas &amp; Pengelola</h3>
                         <dl class="space-y-2">
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Jenis</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.jenis_label }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-gray-500">Sub Jenis Perpustakaan</dt><dd class="text-gray-900 dark:text-gray-100 text-right">{{ perpustakaan.sub_jenis_perpustakaan || '-' }}</dd></div>
+                            <div class="flex justify-between gap-2"><dt class="text-gray-500">Lembaga Induk</dt><dd class="text-gray-900 dark:text-gray-100 text-right">{{ perpustakaan.lembaga_induk || '-' }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Status Kelembagaan</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.status_kelembagaan || '-' }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Nama Pengelola</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.nama_pengelola || '-' }}</dd></div>
                             <div class="flex justify-between gap-2"><dt class="text-gray-500">Kontak Pengelola</dt><dd class="text-gray-900 dark:text-gray-100">{{ perpustakaan.kontak_pengelola || '-' }}</dd></div>

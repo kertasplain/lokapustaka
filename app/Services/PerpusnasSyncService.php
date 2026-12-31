@@ -421,6 +421,8 @@ class PerpusnasSyncService
                     'kontak_pengelola',
                     'email_pengelola',
                     'website',
+                    'sub_jenis_perpustakaan',
+                    'lembaga_induk',
                     'kecamatan',
                     'desa',
                     'kode_pos',
@@ -478,6 +480,8 @@ class PerpusnasSyncService
                 'npp' => $npp,
                 'nama' => $record['nama'],
                 'jenis_perpustakaan' => $record['jenis_perpustakaan'] ?? JenisPerpustakaan::Umum->value,
+                'sub_jenis_perpustakaan' => $record['sub_jenis_perpustakaan'],
+                'lembaga_induk' => $record['lembaga_induk'],
                 'status_kelembagaan' => $record['status_kelembagaan'],
                 'tahun_berdiri' => $record['tahun_berdiri'],
                 'nama_pengelola' => $record['nama_pengelola'],
@@ -625,7 +629,8 @@ class PerpusnasSyncService
         $desa = $this->matchDesa($kecamatan, trim($cleanDesa), $desasByKecamatan);
 
         $rawJenis = (string) $this->pickValue($row, ['jenis_perpustakaan', 'jenis', 'kategori']);
-        $rawSubjenis = (string) $this->pickValue($row, ['subjenis', 'sub_jenis']);
+        $rawSubjenis = (string) $this->pickValue($row, ['subjenis', 'sub_jenis', 'sub_jenis_perpustakaan']);
+        $subJenisPerpustakaan = $this->cleanSubjenis($rawSubjenis);
         $jenisKode = $this->resolveJenisCode($rawJenis !== '' ? $rawJenis : $rawSubjenis, $jenisMap);
         $subjenisGroup = $this->resolveSubjenisGroup($rawSubjenis, $rawJenis, $nama, $lembagaInduk ?? '');
 
@@ -670,6 +675,7 @@ class PerpusnasSyncService
             'raw_nama' => $rawNama ?? $nama,
             'nama' => $nama,
             'jenis_perpustakaan' => $jenisKode,
+            'sub_jenis_perpustakaan' => $subJenisPerpustakaan,
             'subjenis_group' => $subjenisGroup,
             'status_kelembagaan' => $statusKelembagaan,
             'tahun_berdiri' => $tahunBerdiri,
@@ -804,6 +810,7 @@ class PerpusnasSyncService
                     'npsn',
                     'lembaga_induk',
                     'jenis_perpustakaan',
+                    'sub_jenis_perpustakaan',
                     'status_kelembagaan',
                     'tahun_berdiri',
                     'nama_pengelola',
@@ -1109,6 +1116,21 @@ class PerpusnasSyncService
         }
 
         return null;
+    }
+
+    private function cleanSubjenis(?string $raw): ?string
+    {
+        $cleaned = $this->cleanText($raw, 120);
+        if ($cleaned === null) {
+            return null;
+        }
+
+        $upper = mb_strtoupper(trim($cleaned), 'UTF-8');
+        if (in_array($upper, ['SUB JENIS PERPUSTAKAAN', 'SUBJENIS', 'SUB JENIS', 'JENIS', '-', '0', 'NULL', 'N/A'], true)) {
+            return null;
+        }
+
+        return Uppercase::nullableText($cleaned);
     }
 
     private function resolveSubjenisGroup(string $rawSubjenis, string $rawJenis, string $nama, string $lembagaInduk): string

@@ -15,6 +15,7 @@ use App\Models\Perpustakaan;
 use App\Models\User;
 use App\Models\VerifikasiLog;
 use App\Services\MasterJenisCacheService;
+use App\Services\PublicPortalService;
 use App\Services\VerifikasiPerpustakaanService;
 use App\Services\WilayahCacheService;
 use App\Support\CsvSanitizer;
@@ -165,6 +166,8 @@ class PerpustakaanController extends Controller
                 'npp' => $perpustakaan->npp,
                 'nama' => $perpustakaan->nama,
                 'jenis_label' => $perpustakaan->jenisLabel($jenisLabels),
+                'sub_jenis_perpustakaan' => $perpustakaan->sub_jenis_perpustakaan,
+                'lembaga_induk' => $perpustakaan->lembaga_induk,
                 'status_kelembagaan' => $perpustakaan->status_kelembagaan,
                 'nama_pengelola' => $perpustakaan->nama_pengelola,
                 'kontak_pengelola' => $perpustakaan->kontak_pengelola,
@@ -257,6 +260,8 @@ class PerpustakaanController extends Controller
                 'npp' => $perpustakaan->npp,
                 'nama' => $perpustakaan->nama,
                 'jenis_perpustakaan' => $perpustakaan->jenisCode(),
+                'sub_jenis_perpustakaan' => $perpustakaan->sub_jenis_perpustakaan ?? '',
+                'lembaga_induk' => $perpustakaan->lembaga_induk ?? '',
                 'status_kelembagaan' => $perpustakaan->status_kelembagaan ?? '',
                 'nama_pengelola' => $perpustakaan->nama_pengelola ?? '',
                 'kontak_pengelola' => $perpustakaan->kontak_pengelola ?? '',
@@ -443,6 +448,8 @@ class PerpustakaanController extends Controller
                 'NPP',
                 'Nama Perpustakaan',
                 'Jenis',
+                'Sub Jenis',
+                'Lembaga Induk',
                 'Status Kelembagaan',
                 'Nama Pengelola',
                 'Kontak Pengelola',
@@ -474,6 +481,8 @@ class PerpustakaanController extends Controller
                     $item->npp,
                     $item->nama,
                     $item->jenisLabel($this->jenisCache->getLabelMap()),
+                    $item->sub_jenis_perpustakaan,
+                    $item->lembaga_induk,
                     $item->status_kelembagaan,
                     $item->nama_pengelola,
                     $item->kontak_pengelola,
@@ -561,6 +570,7 @@ class PerpustakaanController extends Controller
         Cache::forget('stats:global');
         Cache::forget('stats:bidang');
         Cache::forget('stats:public');
+        Cache::forget(PublicPortalService::MAP_POINTS_CACHE_KEY);
     }
 
     /**

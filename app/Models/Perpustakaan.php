@@ -32,6 +32,8 @@ class Perpustakaan extends Model
         'npp',
         'nama',
         'jenis_perpustakaan',
+        'sub_jenis_perpustakaan',
+        'lembaga_induk',
         'status_kelembagaan',
         'tahun_berdiri',
         'nama_pengelola',

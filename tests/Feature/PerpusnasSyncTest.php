@@ -4,6 +4,7 @@ use App\Enums\StatusAkreditasi;
 use App\Models\PerpusnasSyncLog;
 use App\Models\Perpustakaan;
 use App\Models\User;
+use App\Services\PublicPortalService;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\WilayahSeeder;
 use Illuminate\Http\UploadedFile;
@@ -210,6 +211,8 @@ HTML;
     // Duplicate winner keeps official 15-char NPP, disambiguates generic name, backfills empty fields, ignores dirty '0'/'-'/'108'
     $sdn = Perpustakaan::where('npp', '3308101B0000001')->firstOrFail();
     expect($sdn->nama)->toBe('BINTANG PUSTAKA - SDN AMBARTAWANG');
+    expect($sdn->sub_jenis_perpustakaan)->toBe('SD');
+    expect($sdn->lembaga_induk)->toBe('SDN AMBARTAWANG');
     expect($sdn->kecamatan)->toBe('MERTOYUDAN');
     expect($sdn->kontak_pengelola)->toBe('0293555111');
     expect($sdn->website)->toBe('https://ambartawang.sch.id');
@@ -228,6 +231,42 @@ HTML;
     $tbm = Perpustakaan::where('npp', 'NONPP0000003001')->firstOrFail();
     expect($tbm->status->value)->toBe('pending');
     expect($tbm->kecamatan)->toBe('MUNTILAN');
+    expect($tbm->sub_jenis_perpustakaan)->toBe('KOMUNITAS/TBM/LAINNYA');
+    expect($tbm->lembaga_induk)->toBe('TBM LITERASI MUNTILAN');
+
+    // Placeholder header value must be ignored (saved as null)
+    $placeholderHtml = <<<'HTML'
+<!DOCTYPE html><html><body><table>
+  <tr><th>Id</th><th>Npp</th><th>Lembaga Induk</th><th>Nama</th><th>Jenis</th><th>Subjenis</th><th>Kecamatan</th></tr>
+  <tr><td>9001</td><td>3308081B9000001</td><td>Lembaga Placeholder</td><td>Perpus Placeholder</td><td>SEKOLAH</td><td>Sub Jenis Perpustakaan</td><td>Muntilan</td></tr>
+</table></body></html>
+HTML;
+    $placeholderFile = UploadedFile::fake()->createWithContent('placeholder.xls', $placeholderHtml);
+    $this->actingAs($superadmin, 'sanctum')
+        ->post(route('superadmin.perpusnas-sync.import'), [
+            'file' => $placeholderFile,
+            'default_status' => 'verified',
+            'only_magelang' => true,
+        ])
+        ->assertRedirect(route('superadmin.perpusnas-sync.index'));
+    $ph = Perpustakaan::where('npp', '3308081B9000001')->firstOrFail();
+    expect($ph->sub_jenis_perpustakaan)->toBeNull();
+    expect($ph->lembaga_induk)->toBe('LEMBAGA PLACEHOLDER');
+
+    // Verify map points and kecamatan listing include sub_jenis_perpustakaan and lembaga_induk
+    $sdn->update(['latitude' => -7.5412345, 'longitude' => 110.2212345]);
+    $portal = app(PublicPortalService::class);
+    $points = $portal->getMapLibraryPoints();
+    $sdnPoint = collect($points)->firstWhere('npp', '3308101B0000001');
+    expect($sdnPoint)->not->toBeNull();
+    expect($sdnPoint['sub_jenis_perpustakaan'])->toBe('SD');
+    expect($sdnPoint['lembaga_induk'])->toBe('SDN AMBARTAWANG');
+
+    $kecData = $portal->getLibrariesByKecamatan('MERTOYUDAN');
+    $sdnItem = collect($kecData['groups'])->flatMap(fn (array $g): array => $g['items'])->firstWhere('npp', '3308101B0000001');
+    expect($sdnItem)->not->toBeNull();
+    expect($sdnItem['sub_jenis_perpustakaan'])->toBe('SD');
+    expect($sdnItem['lembaga_induk'])->toBe('SDN AMBARTAWANG');
 });
 
 test('artisan command imports real perpusnas magelang xls cleanly with deduplication', function () {
@@ -248,9 +287,9 @@ test('artisan command imports real perpusnas magelang xls cleanly with deduplica
 
     // Ensure every imported row has uppercase text fields (email & website remain excluded)
     $hasLowercase = Perpustakaan::query()
-        ->get(['nama', 'alamat', 'kecamatan', 'desa', 'nama_pengelola', 'status_kelembagaan', 'jam_operasional'])
+        ->get(['nama', 'sub_jenis_perpustakaan', 'lembaga_induk', 'alamat', 'kecamatan', 'desa', 'nama_pengelola', 'status_kelembagaan', 'jam_operasional'])
         ->contains(function (Perpustakaan $p): bool {
-            foreach (['nama', 'alamat', 'kecamatan', 'desa', 'nama_pengelola', 'status_kelembagaan', 'jam_operasional'] as $field) {
+            foreach (['nama', 'sub_jenis_perpustakaan', 'lembaga_induk', 'alamat', 'kecamatan', 'desa', 'nama_pengelola', 'status_kelembagaan', 'jam_operasional'] as $field) {
                 $val = $p->{$field};
                 if ($val !== null && $val !== mb_strtoupper($val, 'UTF-8')) {
                     return true;

@@ -313,6 +313,8 @@ class PublicPortalService
                 $query->where(function (Builder $subQuery) use ($searchLower): void {
                     $subQuery->whereRaw('LOWER(npp) LIKE ?', [$searchLower])
                         ->orWhereRaw('LOWER(nama) LIKE ?', [$searchLower])
+                        ->orWhereRaw("LOWER(COALESCE(sub_jenis_perpustakaan, '')) LIKE ?", [$searchLower])
+                        ->orWhereRaw("LOWER(COALESCE(lembaga_induk, '')) LIKE ?", [$searchLower])
                         ->orWhereRaw('LOWER(kecamatan) LIKE ?', [$searchLower])
                         ->orWhereRaw('LOWER(desa) LIKE ?', [$searchLower])
                         ->orWhereRaw('LOWER(alamat) LIKE ?', [$searchLower]);
@@ -439,6 +441,8 @@ class PublicPortalService
             'nama' => $item->nama,
             'jenis_perpustakaan' => $item->jenisCode(),
             'jenis_label' => $item->jenisLabel($jenisLabels),
+            'sub_jenis_perpustakaan' => $item->sub_jenis_perpustakaan,
+            'lembaga_induk' => $item->lembaga_induk,
             'status' => (string) ($item->status?->value ?? ''),
             'status_label' => (string) ($item->status?->label() ?? ''),
             'status_kelembagaan' => $item->status_kelembagaan,
@@ -500,6 +504,8 @@ class PublicPortalService
                         'npp',
                         'nama',
                         'jenis_perpustakaan',
+                        'sub_jenis_perpustakaan',
+                        'lembaga_induk',
                         'kecamatan',
                         'desa',
                         'alamat',
@@ -516,6 +522,8 @@ class PublicPortalService
                         'nama' => (string) $item->nama,
                         'jenis' => (string) $item->jenisCode(),
                         'jenis_label' => (string) $item->jenisLabel($jenisLabels),
+                        'sub_jenis_perpustakaan' => (string) ($item->sub_jenis_perpustakaan ?? ''),
+                        'lembaga_induk' => (string) ($item->lembaga_induk ?? ''),
                         'kecamatan' => (string) ($item->kecamatan ?? ''),
                         'desa' => (string) ($item->desa ?? ''),
                         'alamat' => (string) ($item->alamat ?? ''),

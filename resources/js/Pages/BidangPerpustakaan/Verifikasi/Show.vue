@@ -147,6 +147,8 @@ const statusBadgeClass = (value) => {
                         </h3>
                         <dl class="space-y-2.5">
                             <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Jenis</dt><dd class="font-medium text-slate-900 dark:text-slate-100 text-right">{{ perpustakaan.jenis_label }}</dd></div>
+                            <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Sub Jenis Perpustakaan</dt><dd class="font-medium text-slate-900 dark:text-slate-100 text-right">{{ perpustakaan.sub_jenis_perpustakaan || '-' }}</dd></div>
+                            <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Lembaga Induk</dt><dd class="font-medium text-slate-900 dark:text-slate-100 text-right">{{ perpustakaan.lembaga_induk || '-' }}</dd></div>
                             <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Status Kelembagaan</dt><dd class="font-medium text-slate-900 dark:text-slate-100 text-right">{{ perpustakaan.status_kelembagaan || '-' }}</dd></div>
                             <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Akreditasi</dt><dd class="font-medium text-slate-900 dark:text-slate-100 text-right">{{ perpustakaan.akreditasi_label }}</dd></div>
                             <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Pengelola Unit</dt><dd class="font-medium text-slate-900 dark:text-slate-100 text-right">{{ perpustakaan.nama_pengelola || perpustakaan.pengelola_nama }}</dd></div>

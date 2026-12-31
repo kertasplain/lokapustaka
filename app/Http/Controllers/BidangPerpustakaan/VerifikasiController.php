@@ -165,6 +165,8 @@ class VerifikasiController extends Controller
                 'npp' => $perpustakaan->npp,
                 'nama' => $perpustakaan->nama,
                 'jenis_label' => $perpustakaan->jenisLabel($jenisLabels),
+                'sub_jenis_perpustakaan' => $perpustakaan->sub_jenis_perpustakaan,
+                'lembaga_induk' => $perpustakaan->lembaga_induk,
                 'status_kelembagaan' => $perpustakaan->status_kelembagaan,
                 'nama_pengelola' => $perpustakaan->nama_pengelola,
                 'kontak_pengelola' => $perpustakaan->kontak_pengelola,

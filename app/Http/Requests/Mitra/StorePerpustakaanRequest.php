@@ -25,7 +25,7 @@ class StorePerpustakaanRequest extends FormRequest
     {
         Uppercase::applyToRequest(
             $this,
-            ['npp', 'nama', 'status_kelembagaan', 'nama_pengelola', 'kontak_pengelola', 'alamat', 'kecamatan', 'desa', 'jam_operasional'],
+            ['npp', 'nama', 'sub_jenis_perpustakaan', 'lembaga_induk', 'status_kelembagaan', 'nama_pengelola', 'kontak_pengelola', 'alamat', 'kecamatan', 'desa', 'jam_operasional'],
             ['email_pengelola'],
         );
     }
@@ -41,6 +41,8 @@ class StorePerpustakaanRequest extends FormRequest
             'npp' => ['required', 'string', 'regex:/^[A-Za-z0-9]{15,16}$/', Rule::unique('perpustakaans', 'npp')],
             'nama' => ['required', 'string', 'max:200'],
             'jenis_perpustakaan' => ['required', 'string', Rule::in($validJenis)],
+            'sub_jenis_perpustakaan' => ['nullable', 'string', 'max:120'],
+            'lembaga_induk' => ['nullable', 'string', 'max:200'],
             'status_kelembagaan' => ['nullable', 'string', 'max:50'],
             'nama_pengelola' => ['nullable', 'string', 'max:150'],
             'kontak_pengelola' => ['nullable', 'string', 'max:50'],
